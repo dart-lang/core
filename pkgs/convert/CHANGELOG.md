@@ -3,6 +3,9 @@
 - Run `dart format` with the new style.
 - Fix the chunked `percent.decoder` repeating already consumed input when a
   chunk or slice contains no further `%`.
+- Fix `FixedDateTimeFormatter.decode` and `tryDecode` throwing a `RangeError`
+  on input shorter than the pattern. They now throw a `FormatException` and
+  return `null`, respectively.
 
 ## 3.1.2
 
