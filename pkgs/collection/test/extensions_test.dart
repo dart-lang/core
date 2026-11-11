@@ -36,6 +36,35 @@ void main() {
     expect(values, [9, 8, 7, 6, 5, 4]);
   });
 
+  test('reverseRange rejects a resized backing list', () {
+    final values = [0, 1, 2, 3, 4];
+    final slice = values.slice(1, 4);
+    values.add(5);
+
+    expect(
+      () => slice.reverseRange(0, 2),
+      throwsA(isA<ConcurrentModificationError>()),
+    );
+    expect(values, [0, 1, 2, 3, 4, 5]);
+  });
+
+  test('reverseRange works on a slice of an unchanged list', () {
+    final values = [0, 1, 2, 3, 4];
+    final slice = values.slice(1, 4);
+
+    slice.reverseRange(0, 2);
+
+    expect(values, [0, 2, 1, 3, 4]);
+  });
+
+  test('reverseRange validates slice bounds', () {
+    final values = [0, 1, 2, 3, 4];
+    final slice = values.slice(1, 4);
+
+    expect(() => slice.reverseRange(0, 4), throwsRangeError);
+    expect(values, [0, 1, 2, 3, 4]);
+  });
+
   group('Iterable', () {
     group('of any', () {
       group('.whereNot', () {
