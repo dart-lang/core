@@ -4,6 +4,7 @@
 - Fix `ListSlice.setRange` and `sortRange` to respect slice-relative offsets.
 - Keep zipped iterators terminal after the shortest input ends, avoiding accidental
   extra reads and releasing references to child iterators.
+- Hash maps with a single `forEach` pass, avoiding redundant key lookups; shortcut empty map comparisons.
 - Adds `separated` and `separatedList` extension methods to `Iterable`.
 - Adds `separate` extension method to `List`
 - Add `IterableMapEntryExtension` for working on `Map` as a list of pairs, using
