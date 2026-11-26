@@ -3,6 +3,10 @@
 * Clarify that `Characters` equality does not normalize Unicode strings.
 * Fix a `RangeError` when iterating backwards over a string or substring
   starting with an unpaired trailing surrogate.
+* Fix searches such as `contains`, `findFirst` and `replaceAll` after an
+  earlier occurrence of the pattern was rejected for not being on a grapheme
+  cluster boundary. A match at the very end of the searched range was missed,
+  and a match inside a grapheme cluster could be accepted.
 
 ## 1.4.1
 
