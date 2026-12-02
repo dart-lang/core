@@ -5,6 +5,7 @@
 - Mark `Result` as `sealed`, and  `ValueResult`, and `ErrorResult` as `final`
   classes.
 - Add `value` getter to `Result`.
+- Add `CompleterExtensions` with `completeOnce` and `completeErrorOnce`.
 
 ## 2.13.1
 
