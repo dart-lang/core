@@ -4,6 +4,8 @@
 
 import 'dart:async';
 
+import 'completer_extensions.dart';
+
 /// A collection of futures waits until all added [Future]s complete.
 ///
 /// Futures are added to the group with [add]. Once you're finished adding
@@ -90,8 +92,7 @@ class FutureGroup<T> implements Sink<Future<T>> {
       if (onIdleController != null) onIdleController.close();
       _completer.complete(_values.whereType<T>().toList());
     }).catchError((Object error, StackTrace stackTrace) {
-      if (_completer.isCompleted) return null;
-      _completer.completeError(error, stackTrace);
+      _completer.completeErrorOnce(error, stackTrace);
     });
   }
 
