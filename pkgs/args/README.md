@@ -22,8 +22,8 @@ Then define a set of options on that parser using [addOption()][addOption] and
 parser.addOption('name');
 ```
 
-An option's name can contain letters, digits, hyphens (`-`), underscores (`_`)
-and dots (`.`).
+An option's name can contain ASCII letters, digits, hyphens (`-`), underscores
+(`_`), and dots (`.`), and cannot start with a hyphen.
 
 When an option can only be set or unset (as opposed to taking a string value),
 use a flag:
