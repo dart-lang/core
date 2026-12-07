@@ -1,6 +1,8 @@
 ## 3.1.3-wip
 
 - Run `dart format` with the new style.
+- Fix `CodePage` decoding of non-BMP code pages to respect `allowInvalid`, and
+  reject lone UTF-16 surrogates in `CodePage` definitions.
 
 ## 3.1.2
 

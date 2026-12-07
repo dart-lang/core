@@ -156,4 +156,43 @@ void main() {
       expect(decodedString, 'ADA');
     });
   });
+
+  group('Non-BMP custom code page', () {
+    late final cp = CodePage('non-bmp', 'A\u{1F600}C${'\uFFFD' * 253}');
+
+    test('simple encode and decode', () {
+      var encoded = cp.encode('A\u{1F600}C');
+      expect(encoded, [0, 1, 2]);
+      expect(cp.decode(encoded), 'A\u{1F600}C');
+    });
+
+    test('undecodable byte throws when allowInvalid is false', () {
+      expect(() => cp.decode([0, 3, 2]), throwsFormatException);
+    });
+
+    test('non-byte value throws when allowInvalid is false', () {
+      expect(() => cp.decode([0, 256, 2]), throwsFormatException);
+      expect(() => cp.decode([0, -1, 2]), throwsFormatException);
+    });
+
+    test(
+        'undecodable and non-byte values emit U+FFFD when allowInvalid is true',
+        () {
+      expect(
+        cp.decode([0, 3, 1, 256, -1, 2], allowInvalid: true),
+        'A\uFFFD\u{1F600}\uFFFD\uFFFDC',
+      );
+    });
+
+    test('rejects lone surrogates in code page definition', () {
+      expect(
+        () => CodePage('surrogate-high', '\uD800${'A' * 255}'),
+        throwsArgumentError,
+      );
+      expect(
+        () => CodePage('surrogate-low', '\uDC00${'A' * 255}'),
+        throwsArgumentError,
+      );
+    });
+  });
 }

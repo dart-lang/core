@@ -294,6 +294,13 @@ CodePageDecoder _createDecoder(String characters) {
         'Must contain 256 characters',
       );
     }
+    if ((char & 0xF800) == 0xD800) {
+      throw ArgumentError.value(
+        characters,
+        'characters',
+        'Must not contain lone surrogates',
+      );
+    }
     result[i++] = char;
     allChars |= char;
   }
@@ -377,11 +384,27 @@ class _NonBmpCodePageDecoder extends Converter<List<int>, String>
 
   @override
   String convert(List<int> input, {bool allowInvalid = false}) {
+    if (allowInvalid) return _convertAllowInvalid(input);
     var buffer = Uint32List(input.length);
     for (var i = 0; i < input.length; i++) {
       var byte = input[i];
-      if (byte & 0xff != byte) throw FormatException('Not a byte', input, i);
-      buffer[i] = _characters[byte];
+      if (byte & 0xff != byte) {
+        throw FormatException('Not a byte value', input, i);
+      }
+      var character = _characters[byte];
+      if (character == 0xFFFD) {
+        throw FormatException('Not defined in this code page', input, i);
+      }
+      buffer[i] = character;
+    }
+    return String.fromCharCodes(buffer);
+  }
+
+  String _convertAllowInvalid(List<int> input) {
+    var buffer = Uint32List(input.length);
+    for (var i = 0; i < input.length; i++) {
+      var byte = input[i];
+      buffer[i] = byte == byte & 0xff ? _characters[byte] : 0xFFFD;
     }
     return String.fromCharCodes(buffer);
   }
