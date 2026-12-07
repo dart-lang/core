@@ -57,13 +57,15 @@ String _convert(List<int> bytes, int start, int end) {
   var buffer = Uint8List((end - start) * 2);
   var bufferIndex = 0;
 
-  // A bitwise OR of all bytes in [bytes]. This allows us to check for
-  // out-of-range bytes without adding more branches than necessary to the
-  // core loop.
-  var byteOr = 0;
   for (var i = start; i < end; i++) {
     var byte = bytes[i];
-    byteOr |= byte;
+    if (byte != byte & 0xff) {
+      throw FormatException(
+        "Invalid byte ${byte < 0 ? "-" : ""}0x${byte.abs().toRadixString(16)}.",
+        bytes,
+        i,
+      );
+    }
 
     // The bitwise arithmetic here is equivalent to `byte ~/ 16` and `byte % 16`
     // for valid byte values, but is easier for dart2js to optimize given that
@@ -72,20 +74,7 @@ String _convert(List<int> bytes, int start, int end) {
     buffer[bufferIndex++] = _codeUnitForDigit(byte & 0x0F);
   }
 
-  if (byteOr >= 0 && byteOr <= 255) return String.fromCharCodes(buffer);
-
-  // If there was an invalid byte, find it and throw an exception.
-  for (var i = start; i < end; i++) {
-    var byte = bytes[i];
-    if (byte >= 0 && byte <= 0xff) continue;
-    throw FormatException(
-      "Invalid byte ${byte < 0 ? "-" : ""}0x${byte.abs().toRadixString(16)}.",
-      bytes,
-      i,
-    );
-  }
-
-  throw StateError('unreachable');
+  return String.fromCharCodes(buffer);
 }
 
 /// Returns the ASCII/Unicode code unit corresponding to the hexadecimal digit
