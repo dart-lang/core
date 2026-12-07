@@ -56,13 +56,15 @@ class _PercentEncoderSink extends ByteConversionSinkBase {
 String _convert(List<int> bytes, int start, int end) {
   var buffer = StringBuffer();
 
-  // A bitwise OR of all bytes in [bytes]. This allows us to check for
-  // out-of-range bytes without adding more branches than necessary to the
-  // core loop.
-  var byteOr = 0;
   for (var i = start; i < end; i++) {
     var byte = bytes[i];
-    byteOr |= byte;
+    if (byte != byte & 0xff) {
+      throw FormatException(
+        "Invalid byte ${byte < 0 ? "-" : ""}0x${byte.abs().toRadixString(16)}.",
+        bytes,
+        i,
+      );
+    }
 
     // If the byte is an uppercase letter, convert it to lowercase to check if
     // it's unreserved. This works because uppercase letters in ASCII are
@@ -89,20 +91,7 @@ String _convert(List<int> bytes, int start, int end) {
     buffer.writeCharCode(_codeUnitForDigit(byte & 0x0F));
   }
 
-  if (byteOr >= 0 && byteOr <= 255) return buffer.toString();
-
-  // If there was an invalid byte, find it and throw an exception.
-  for (var i = start; i < end; i++) {
-    var byte = bytes[i];
-    if (byte >= 0 && byte <= 0xff) continue;
-    throw FormatException(
-      "Invalid byte ${byte < 0 ? "-" : ""}0x${byte.abs().toRadixString(16)}.",
-      bytes,
-      i,
-    );
-  }
-
-  throw StateError('unreachable');
+  return buffer.toString();
 }
 
 /// Returns the ASCII/Unicode code unit corresponding to the hexadecimal digit

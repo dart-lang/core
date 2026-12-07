@@ -1,6 +1,8 @@
 ## 3.1.3-wip
 
 - Run `dart format` with the new style.
+- Fix byte and ASCII range validation in `hex` and `percent` codecs for
+  out-of-range `List<int>` values on JS platforms.
 
 ## 3.1.2
 

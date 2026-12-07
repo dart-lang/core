@@ -47,12 +47,14 @@ void main() {
     });
 
     test('rejects non-bytes', () {
-      expect(() => hex.encode([0x100]), throwsFormatException);
+      for (var invalid in [0x100, -1, 0x100000041, -4294967231]) {
+        expect(() => hex.encode([invalid]), throwsFormatException);
 
-      var sink = hex.encoder.startChunkedConversion(
-        StreamController(sync: true),
-      );
-      expect(() => sink.add([0x100]), throwsFormatException);
+        var sink = hex.encoder.startChunkedConversion(
+          StreamController(sync: true),
+        );
+        expect(() => sink.add([invalid]), throwsFormatException);
+      }
     });
   });
 
@@ -232,6 +234,15 @@ void main() {
 
     test('rejects odd length detected in convert()', () {
       expect(() => hex.decode('1ab23cd'), throwsFormatException);
+    });
+
+    test('UTF-8 byte sink rejects out-of-range ints', () {
+      for (var invalid in [0x100000030, 0x100000041, -4294967231, -1]) {
+        var byteSink = hex.decoder
+            .startChunkedConversion(StreamController(sync: true))
+            .asUtf8Sink(false);
+        expect(() => byteSink.add([invalid, 0x30]), throwsFormatException);
+      }
     });
   });
 }

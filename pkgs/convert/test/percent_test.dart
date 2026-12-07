@@ -64,12 +64,14 @@ void main() {
     });
 
     test('rejects non-bytes', () {
-      expect(() => percent.encode([0x100]), throwsFormatException);
+      for (var invalid in [0x100, -1, 0x100000020, 0x100000041, -4294967231]) {
+        expect(() => percent.encode([invalid]), throwsFormatException);
 
-      var sink = percent.encoder.startChunkedConversion(
-        StreamController(sync: true),
-      );
-      expect(() => sink.add([0x100]), throwsFormatException);
+        var sink = percent.encoder.startChunkedConversion(
+          StreamController(sync: true),
+        );
+        expect(() => sink.add([invalid]), throwsFormatException);
+      }
     });
   });
 
@@ -258,6 +260,23 @@ void main() {
 
     test('rejects dangling digit detected in convert()', () {
       expect(() => percent.decode('ab%2'), throwsFormatException);
+    });
+
+    test('UTF-8 byte sink rejects out-of-range ints', () {
+      for (var invalid in [0x100000041, 0x100000030, -4294967231, -1]) {
+        var byteSink = percent.decoder
+            .startChunkedConversion(StreamController(sync: true))
+            .asUtf8Sink(false);
+        expect(() => byteSink.add([invalid]), throwsFormatException);
+
+        var hexByteSink = percent.decoder
+            .startChunkedConversion(StreamController(sync: true))
+            .asUtf8Sink(false);
+        expect(
+          () => hexByteSink.add([0x25, invalid, 0x30]),
+          throwsFormatException,
+        );
+      }
     });
   });
 }

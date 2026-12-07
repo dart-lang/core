@@ -193,26 +193,27 @@ class _PercentDecoderByteSink extends ByteConversionSinkBase {
 /// If there's a leftover digit at the end of the decoding, this returns that
 /// digit. Otherwise it returns `null`.
 int? _decode(List<int> codeUnits, int start, int end, Uint8Buffer buffer) {
-  // A bitwise OR of all code units in [codeUnits]. This allows us to check for
-  // out-of-range code units without adding more branches than necessary to the
-  // core loop.
-  var codeUnitOr = 0;
-
   // The beginning of the current slice of adjacent non-% characters. We can add
   // all of these to the buffer at once.
   var sliceStart = start;
   for (var i = start; i < end; i++) {
     // First, loop through non-% characters.
     var codeUnit = codeUnits[i];
-    if (codeUnits[i] != $percent) {
-      codeUnitOr |= codeUnit;
+    if (codeUnit != $percent) {
+      if (codeUnit != codeUnit & 0x7f) {
+        throw FormatException(
+          'Non-ASCII code unit '
+          "U+${codeUnit.toRadixString(16).padLeft(4, '0')}",
+          codeUnits,
+          i,
+        );
+      }
       continue;
     }
 
     // We found a %. The slice from `sliceStart` to `i` represents characters
     // than can be copied to the buffer as-is.
     if (i > sliceStart) {
-      _checkForInvalidCodeUnit(codeUnitOr, codeUnits, sliceStart, i);
       buffer.addAll(codeUnits, sliceStart, i);
     }
 
@@ -232,7 +233,6 @@ int? _decode(List<int> codeUnits, int start, int end, Uint8Buffer buffer) {
   }
 
   if (end > sliceStart) {
-    _checkForInvalidCodeUnit(codeUnitOr, codeUnits, sliceStart, end);
     if (start == sliceStart) {
       buffer.addAll(codeUnits);
     } else {
@@ -241,24 +241,4 @@ int? _decode(List<int> codeUnits, int start, int end, Uint8Buffer buffer) {
   }
 
   return null;
-}
-
-void _checkForInvalidCodeUnit(
-  int codeUnitOr,
-  List<int> codeUnits,
-  int start,
-  int end,
-) {
-  if (codeUnitOr >= 0 && codeUnitOr <= 0x7f) return;
-
-  for (var i = start; i < end; i++) {
-    var codeUnit = codeUnits[i];
-    if (codeUnit >= 0 && codeUnit <= 0x7f) continue;
-    throw FormatException(
-      'Non-ASCII code unit '
-      "U+${codeUnit.toRadixString(16).padLeft(4, '0')}",
-      codeUnits,
-      i,
-    );
-  }
 }

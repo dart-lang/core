@@ -9,18 +9,10 @@ import 'charcodes.dart';
 ///
 /// If the given code unit isn't valid hexadecimal, throws a [FormatException].
 int digitForCodeUnit(List<int> codeUnits, int index) {
-  // If the code unit is a numeral, get its value. XOR works because 0 in ASCII
-  // is `0b110000` and the other numerals come after it in ascending order and
-  // take up at most four bits.
-  //
-  // We check for digits first because it ensures there's only a single branch
-  // for 10 out of 16 of the expected cases. We don't count the `digit >= 0`
-  // check because branch prediction will always work on it for valid data.
   var codeUnit = codeUnits[index];
-  var digit = $0 ^ codeUnit;
-  if (digit <= 9) {
-    if (digit >= 0) return digit;
-  } else {
+  var digit = codeUnit - $0;
+  if (digit >= 0 && digit <= 9) return digit;
+  if (codeUnit >= 0 && codeUnit <= 0x7f) {
     // If the code unit is an uppercase letter, convert it to lowercase. This
     // works because uppercase letters in ASCII are exactly `0b100000 = 0x20`
     // less than lowercase letters, so if we ensure that that bit is 1 we ensure
