@@ -240,6 +240,14 @@ class FixedDateTimeFormatter {
     var minute = 0;
     var second = 0;
     var microsecond = 0;
+    if (_blocks.length > 0 && formattedDateTime.length < _blocks.ends.last) {
+      if (!throwOnError) return null;
+      throw FormatException(
+        'Expected at least ${_blocks.ends.last} characters',
+        formattedDateTime,
+        formattedDateTime.length,
+      );
+    }
     for (var i = 0; i < _blocks.length; i++) {
       var formatCharacter = _blocks.formatCharacters[i];
       var number = _extractNumberFromString(formattedDateTime, i, throwOnError);
@@ -309,13 +317,6 @@ class FixedDateTimeFormatter {
       _blocks.ends[index],
     );
     if (parsed == null && throwOnError) {
-      if (_blocks.ends[index] > formattedDateTime.length) {
-        throw FormatException(
-          'Expected at least ${_blocks.ends[index]} characters',
-          formattedDateTime,
-          formattedDateTime.length,
-        );
-      }
       var block = formattedDateTime.substring(
           _blocks.starts[index], _blocks.ends[index]);
       throw FormatException(

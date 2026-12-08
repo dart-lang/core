@@ -107,6 +107,22 @@ void main() {
       () => FixedDateTimeFormatter('YYYY-MM-DD').decode('2024'),
       throwsFormatException,
     );
+    expect(
+      () => FixedDateTimeFormatter('YYYY-MM-DD').decode('2024-0'),
+      throwsFormatException,
+    );
+  });
+  test('Parse empty input reports the full required length', () {
+    expect(
+      () => FixedDateTimeFormatter('YYYYMMDD').decode(''),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          'Expected at least 8 characters',
+        ),
+      ),
+    );
   });
   // Testing `tryDecode`.
   test('Try parse year', () {
@@ -124,6 +140,8 @@ void main() {
   test('Try parse too short input returns null', () {
     expect(FixedDateTimeFormatter('YYYYMMDD').tryDecode('202401'), null);
     expect(FixedDateTimeFormatter('YYYY-MM-DD').tryDecode('2024'), null);
+    expect(FixedDateTimeFormatter('YYYY-MM-DD').tryDecode('2024-0'), null);
+    expect(FixedDateTimeFormatter('YYYYMMDD').tryDecode(''), null);
   });
   // Testing `encode`.
   test('Format simple', () {
