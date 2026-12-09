@@ -233,11 +233,7 @@ int? _decode(List<int> codeUnits, int start, int end, Uint8Buffer buffer) {
 
   if (end > sliceStart) {
     _checkForInvalidCodeUnit(codeUnitOr, codeUnits, sliceStart, end);
-    if (start == sliceStart) {
-      buffer.addAll(codeUnits);
-    } else {
-      buffer.addAll(codeUnits, sliceStart, end);
-    }
+    buffer.addAll(codeUnits, sliceStart, end);
   }
 
   return null;

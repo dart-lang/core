@@ -1,20 +1,19 @@
-# A CI configuration to auto-publish pub packages.
+# A CI configuration to publish packages to pub.dev.
 
 name: Publish
 
 on:
-  pull_request:
-    branches: [ main ]
   push:
-    tags: [ '[A-z]+-v[0-9]+.[0-9]+.[0-9]+' ]
+    tags:
+      - '*-v[0-9]+.[0-9]+.[0-9]+*'
 
 jobs:
   publish:
     if: ${{ github.repository_owner == 'dart-lang' }}
-    uses: dart-lang/ecosystem/.github/workflows/publish.yaml@main
-    with:
-      sdk: beta
-      write-comments: false
     permissions:
       id-token: write
-      pull-requests: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@75fe09cf00dea27718646f7e3c90c59f5730be67 # main
+    with:
+      working-directory: pkgs/{package}
+      sdk: beta
+      use-flutter: false

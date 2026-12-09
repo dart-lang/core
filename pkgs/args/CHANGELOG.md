@@ -11,6 +11,11 @@
 * Remove extra newlines following separators when using flags without help text.
 * Throw an exception when parsing argument lists with missing mandatory
   arguments instead of waiting until they are read.
+* Wrap separators added with `addSeparator` to `usageLineLength`
+  (Fixes #71).
+* Allow dots in option names, such as `--http1.1`. An argument like `--a.b`
+  is now parsed as an option, and is an error if there is no such option,
+  instead of being left in `rest` (Fixes #43).
 
 ## 2.7.0
 
