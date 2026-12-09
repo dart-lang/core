@@ -1,5 +1,6 @@
 ## 1.20.0-wip
 
+- Adds `Map.pairs` extension getter to make it easier to work with maps using records rather than `MapEntry`.
 - Fix `ListSlice.setRange` and `sortRange` to respect slice-relative offsets.
 - Adds `separated` and `separatedList` extension methods to `Iterable`.
 - Adds `separate` extension method to `List`
