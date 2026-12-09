@@ -1,5 +1,7 @@
 ## 1.20.0-wip
 
+- Adds `Map.pairs` extension getter to make it easier to work with maps using records rather than `MapEntry`.
+- Fix `ListSlice.setRange` and `sortRange` to respect slice-relative offsets.
 - Adds `separated` and `separatedList` extension methods to `Iterable`.
 - Adds `separate` extension method to `List`
 - Add `IterableMapEntryExtension` for working on `Map` as a list of pairs, using
@@ -10,10 +12,18 @@
   iterator to avoid extra lookups.
 - Add `PriorityQueue.of` constructor and optimize adding many elements.
 - Add `descending` argument to `sortedBy`.
+- Add `cacheKeys` argument to `sortedBy` and `sortedByCompare` to evaluate
+  keys once per element before sorting.
+- Add `sortByCachedKeys` and `sortByCompareCachedKeys` extension methods to
+  `List` for in-place stable sorting with single-pass key extraction.
 - Address diagnostics from `strict_top_level_inference`.
 - Run `dart format` with the new style.
 - Replace `quickSort` implementation with a more performant and robust
   Pattern-defeating Quicksort (pdqsort) algorithm.
+- `CombinedListView` throws on all methods that can modify a list.
+  Used to rely on `[]=` or `length=` throwing. Now also throws on,
+  for example, a `sort` call that doesn't move any elements,
+  or inserting an empty iterable.
 
 ## 1.19.1
 

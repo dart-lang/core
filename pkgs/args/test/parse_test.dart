@@ -62,10 +62,10 @@ void main() {
         expect(results['Verbose'], isFalse);
       });
 
-      test('match letters, numbers, hyphens and underscores', () {
+      test('match letters, numbers, hyphens, underscores and dots', () {
         var parser = ArgParser();
         var allCharacters =
-            'abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789';
+            'abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789.';
         parser.addFlag(allCharacters);
         var results = parser.parse(['--$allCharacters']);
         expect(results[allCharacters], isTrue);
@@ -128,10 +128,10 @@ void main() {
         expect(results.flag('Verbose'), isFalse);
       });
 
-      test('match letters, numbers, hyphens and underscores', () {
+      test('match letters, numbers, hyphens, underscores and dots', () {
         var parser = ArgParser();
         var allCharacters =
-            'abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789';
+            'abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789.';
         parser.addFlag(allCharacters);
         var results = parser.parse(['--$allCharacters']);
         expect(results.flag(allCharacters), isTrue);
@@ -494,6 +494,13 @@ void main() {
         expect(args['mode'], equals('release'));
       });
 
+      test('can have a dot in the name', () {
+        var parser = ArgParser();
+        parser.addOption('p.name');
+        expect(parser.parse(['--p.name', 'a'])['p.name'], equals('a'));
+        expect(parser.parse(['--p.name=b'])['p.name'], equals('b'));
+      });
+
       test('throw if unknown', () {
         var parser = ArgParser();
         throwsFormat(parser, ['--unknown']);
@@ -767,6 +774,8 @@ void main() {
             'Could not find an option named "--verbose".', [], '--verbose');
         throwsArgParserException(
             parser, ['-v'], 'Could not find an option or flag "-v".', [], '-v');
+        throwsArgParserException(parser, ['--p.name'],
+            'Could not find an option named "--p.name".', [], '--p.name');
       });
 
       test('throws exception for flag with value', () {

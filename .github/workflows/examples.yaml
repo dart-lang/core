@@ -1,0 +1,14 @@
+name: Examples
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  examples:
+    uses: dart-lang/tools/.github/workflows/validate_snippets.yaml@25b94cede2e32228ea72811041c69b1efb0adff5

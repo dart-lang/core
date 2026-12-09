@@ -104,6 +104,9 @@ class ArgParser {
   ///
   /// This adds an [Option] with the given properties to [options].
   ///
+  /// The [name] can contain ASCII letters, digits, hyphens (`-`), underscores
+  /// (`_`), and dots (`.`), and cannot start with a hyphen.
+  ///
   /// The [abbr] argument is a single-character string that can be used as a
   /// shorthand for this flag. For example, `abbr: "a"` will allow the user to
   /// pass `-a` to enable the flag.
@@ -165,6 +168,9 @@ class ArgParser {
   ///
   /// This adds an [Option] with the given properties to [options].
   ///
+  /// The [name] can contain ASCII letters, digits, hyphens (`-`), underscores
+  /// (`_`), and dots (`.`), and cannot start with a hyphen.
+  ///
   /// The [abbr] argument is a single-character string that can be used as a
   /// shorthand for this option. For example, `abbr: "a"` will allow the user to
   /// pass `-a value` or `-avalue`.
@@ -224,6 +230,9 @@ class ArgParser {
   }
 
   /// Defines an option that takes multiple values.
+  ///
+  /// The [name] can contain ASCII letters, digits, hyphens (`-`), underscores
+  /// (`_`), and dots (`.`), and cannot start with a hyphen.
   ///
   /// The [abbr] argument is a single-character string that can be used as a
   /// shorthand for this option. For example, `abbr: "a"` will allow the user to
