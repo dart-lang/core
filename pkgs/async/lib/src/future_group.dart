@@ -81,9 +81,12 @@ class FutureGroup<T> implements Sink<Future<T>> {
   /// If [task] is canceled, it's removed from the group without adding a value
   /// to [future].
   void addCancelable(CancelableOperation<T> task) {
-    _add(task
-        .then((value) => value, onCancel: () => _canceledResult)
-        .valueOrCancellation());
+    if (_closed) throw StateError('The FutureGroup is closed.');
+    _add(
+      task
+          .then((value) => value, onCancel: () => _canceledResult)
+          .valueOrCancellation(),
+    );
   }
 
   void _add(Future<Object?> task) {
@@ -110,7 +113,7 @@ class FutureGroup<T> implements Sink<Future<T>> {
       if (onIdleController != null) onIdleController.close();
       _completer.complete([
         for (var value in _values)
-          if (value != _canceledResult) value as T
+          if (!identical(value, _canceledResult)) value as T,
       ]);
     }).catchError((Object error, StackTrace stackTrace) {
       if (_completer.isCompleted) return null;
@@ -127,7 +130,7 @@ class FutureGroup<T> implements Sink<Future<T>> {
     if (_completer.isCompleted) return;
     _completer.complete([
       for (var value in _values)
-        if (value != _canceledResult) value as T
+        if (!identical(value, _canceledResult)) value as T,
     ]);
   }
 }

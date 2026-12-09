@@ -109,6 +109,16 @@ void main() {
     expect(futureGroup.future, completion(equals([1, 3])));
   });
 
+  test('addCancelable throws when closed without leaking errors', () async {
+    var completer = CancelableCompleter<int>();
+    futureGroup.close();
+    expect(
+        () => futureGroup.addCancelable(completer.operation), throwsStateError);
+    completer.operation.value.ignore();
+    completer.completeError('error');
+    await pumpEventQueue();
+  });
+
   test('completes to the values of the futures in order of addition', () {
     var completer1 = Completer<int>();
     var completer2 = Completer<int>();
