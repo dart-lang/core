@@ -160,6 +160,122 @@ void main() {
         );
       });
 
+      test('does not repeat input when a chunk has no further %', () {
+        sink
+          ..add('%4')
+          ..add('1bc')
+          ..close();
+        expect(
+          [for (var chunk in results) ...chunk],
+          equals([...'Abc'.codeUnits]),
+        );
+      });
+
+      test('does not repeat input when a chunk follows a bare %', () {
+        sink
+          ..add('%')
+          ..add('41bc')
+          ..close();
+        expect(
+          [for (var chunk in results) ...chunk],
+          equals([...'Abc'.codeUnits]),
+        );
+      });
+
+      test('addSlice only decodes the given range', () {
+        sink
+          ..addSlice('abcdef', 2, 4, false)
+          ..addSlice('%41%4', 0, 3, false)
+          ..addSlice('x1y', 1, 2, true);
+        expect(
+          [for (var chunk in results) ...chunk],
+          equals([...'cdA1'.codeUnits]),
+        );
+      });
+
+      test('matches the unchunked decoder at every split point', () {
+        for (var input in [
+          'abc',
+          '%41bc',
+          'a%41bc',
+          'ab%41',
+          '%41%42%43',
+          'a%2Bb%3Dc',
+          '%00%01%FE%FF',
+          '%41bc%42de',
+        ]) {
+          var expected = percent.decode(input);
+          for (var i = 0; i <= input.length; i++) {
+            for (var j = i; j <= input.length; j++) {
+              var chunks = [
+                input.substring(0, i),
+                input.substring(i, j),
+                input.substring(j),
+              ];
+              var output = ByteAccumulatorSink();
+              var stringSink = percent.decoder.startChunkedConversion(output);
+              chunks.forEach(stringSink.add);
+              stringSink.close();
+              expect(
+                output.bytes,
+                equals(expected),
+                reason: 'string chunks $chunks',
+              );
+
+              output = ByteAccumulatorSink();
+              var byteSink = percent.decoder
+                  .startChunkedConversion(output)
+                  .asUtf8Sink(false);
+              for (var chunk in chunks) {
+                byteSink.add(utf8.encode(chunk));
+              }
+              byteSink.close();
+              expect(
+                output.bytes,
+                equals(expected),
+                reason: 'byte chunks $chunks',
+              );
+            }
+          }
+        }
+      });
+
+      test('addSlice matches decoding the substring', () {
+        var input = 'xx%41bc%4%42yy';
+        for (var start = 0; start <= input.length; start++) {
+          for (var end = start; end <= input.length; end++) {
+            var substring = input.substring(start, end);
+            List<int> expected;
+            try {
+              expected = percent.decode(substring);
+            } on FormatException {
+              continue;
+            }
+
+            var output = ByteAccumulatorSink();
+            percent.decoder
+                .startChunkedConversion(output)
+                .addSlice(input, start, end, true);
+            expect(
+              output.bytes,
+              equals(expected),
+              reason: 'string slice [$start, $end)',
+            );
+
+            output = ByteAccumulatorSink();
+            percent.decoder
+                .startChunkedConversion(output)
+                .asUtf8Sink(false)
+                .addSlice(utf8.encode(input), start, end, true);
+            expect(
+              output.bytes,
+              equals(expected),
+              reason: 'byte slice [$start, $end)',
+            );
+          }
+        }
+      });
+
       test('supports empty strings', () {
         sink.add('');
         expect(results, isEmpty);

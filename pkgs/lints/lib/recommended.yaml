@@ -24,7 +24,6 @@ linter:
     - empty_statements
     - exhaustive_cases
     - implementation_imports
-    - invalid_runtime_check_with_js_interop_types
     - library_prefixes
     - library_private_types_in_public_api
     - no_leading_underscores_for_library_prefixes
@@ -37,7 +36,7 @@ linter:
     - prefer_conditional_assignment
     - prefer_contains
     - prefer_final_fields
-    - prefer_for_elements_to_map_fromIterable
+    - prefer_for_elements_to_map_fromiterable
     - prefer_function_declarations_over_variables
     - prefer_if_null_operators
     - prefer_initializing_formals
@@ -47,6 +46,8 @@ linter:
     - prefer_null_aware_operators
     - prefer_spread_collections
     - recursive_getters
+    - simple_directive_paths
+    - simplify_variable_pattern
     - slash_for_doc_comments
     - type_init_formals
     - unnecessary_brace_in_string_interps
@@ -63,6 +64,7 @@ linter:
     - unnecessary_string_interpolations
     - unnecessary_this
     - unnecessary_to_list_in_spreads
+    - unnecessary_unawaited
     - unnecessary_underscores
     - use_function_type_syntax_for_parameters
     - use_null_aware_elements

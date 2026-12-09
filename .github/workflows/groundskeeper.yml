@@ -29,7 +29,7 @@ jobs:
           - path
           - platform
           - typed_data
-    uses: dart-lang/ecosystem/.github/workflows/groundskeeper.yml@ed9c592c1d35106c0a8a52044426515017a60646
+    uses: dart-lang/ecosystem/.github/workflows/groundskeeper.yml@08f55d8037badc072295d812f9063f3556e9919b
     with:
       directory: pkgs/${{ matrix.package }}
       branch: auto-tidy-${{ matrix.package }}

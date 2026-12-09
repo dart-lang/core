@@ -1,6 +1,8 @@
 ## 3.1.3-wip
 
 - Run `dart format` with the new style.
+- Fix the chunked `percent.decoder` repeating already consumed input when a
+  chunk or slice contains no further `%`.
 
 ## 3.1.2
 
