@@ -2740,9 +2740,9 @@ void main() {
 
       group('for an identity map', () {
         test('preserves distinct instances for equal keys', () {
-          const a1 = 'a';
-          final a2 = String.fromCharCodes([97]);
-          final map = Map<String, int>.identity()
+          final a1 = _ValueKey('a');
+          final a2 = _ValueKey('a');
+          final map = Map<_ValueKey, int>.identity()
             ..[a1] = 1
             ..[a2] = 2;
 
@@ -2756,9 +2756,9 @@ void main() {
         test(
           'uses record equality for `contains` rather than map key lookup',
           () {
-            const a1 = 'a';
-            final a2 = String.fromCharCodes([97]);
-            final map = Map<String, int>.identity()
+            final a1 = _ValueKey('a');
+            final a2 = _ValueKey('a');
+            final map = Map<_ValueKey, int>.identity()
               ..[a1] = 1
               ..[a2] = 2;
 
@@ -2841,3 +2841,16 @@ bool isEven(int x) => x.isEven;
 
 /// Tests an integer for being odd.
 bool isOdd(int x) => x.isOdd;
+
+/// Non-primitive value-equality key so equal instances remain distinct on JS.
+final class _ValueKey {
+  final String value;
+
+  _ValueKey(this.value);
+
+  @override
+  bool operator ==(Object other) => other is _ValueKey && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+}
