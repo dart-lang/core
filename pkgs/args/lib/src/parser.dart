@@ -279,9 +279,9 @@ class Parser {
   /// Tries to parse the current argument as a long-form named option, which
   /// may include a value like "--mode=release" or "--mode release".
   bool _parseLongOption() {
-    // Hand coded regexp: r'^--([a-zA-Z\-_0-9]+)(=(.*))?$'
-    // Two hyphens then at least one letter/digit/hyphen, optionally an equal
-    // sign followed by zero or more anything-but-newlines.
+    // Hand coded regexp: r'^--([a-zA-Z\-_0-9.]+)(=(.*))?$'
+    // Two hyphens then at least one letter/digit/hyphen/underscore/dot,
+    // optionally an equal sign followed by zero or more anything-but-newlines.
 
     if (!_current.startsWith('--')) return false;
 
@@ -289,7 +289,7 @@ class Parser {
     var name =
         index == -1 ? _current.substring(2) : _current.substring(2, index);
     for (var i = 0; i != name.length; ++i) {
-      if (!_isLetterDigitHyphenOrUnderscore(name.codeUnitAt(i))) return false;
+      if (!_isLongOptionNameCharacter(name.codeUnitAt(i))) return false;
     }
     var value = index == -1 ? null : _current.substring(index + 1);
     if (value != null && (value.contains('\n') || value.contains('\r'))) {
@@ -400,9 +400,11 @@ bool _isLetterOrDigit(int codeUnit) =>
     // Digits.
     (codeUnit >= 48 && codeUnit <= 57);
 
-bool _isLetterDigitHyphenOrUnderscore(int codeUnit) =>
+bool _isLongOptionNameCharacter(int codeUnit) =>
     _isLetterOrDigit(codeUnit) ||
     // Hyphen.
     codeUnit == 45 ||
     // Underscore.
-    codeUnit == 95;
+    codeUnit == 95 ||
+    // Dot.
+    codeUnit == 46;
