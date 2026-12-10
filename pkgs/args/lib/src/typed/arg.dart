@@ -319,7 +319,7 @@ base class Arg<T> {
         for (final value in values) {
           if (formatName(value) == raw) return value;
         }
-        throw FormatException(
+        throw _ArgFormatException(
           'Invalid enum value for option "--$name"',
           raw,
         );
@@ -328,13 +328,14 @@ base class Arg<T> {
   static Map<String, String>? _enumAllowedHelp<E extends Enum>(
     List<E> values,
     String Function(E) formatName,
-  ) =>
-      values is List<CliEnum> && values.isNotEmpty
-          ? {
-              for (final value in values)
-                formatName(value): (value as CliEnum).helpText,
-            }
-          : null;
+  ) {
+    final help = {
+      for (final value in values)
+        if (value case final CliEnum cliEnum)
+          formatName(value): cliEnum.helpText,
+    };
+    return help.isEmpty ? null : help;
+  }
 
   static String _toString(Object? value) => value.toString();
 
@@ -492,25 +493,26 @@ base class Arg<T> {
 
   /// The parsed value for this option in [results], or [defaultsTo] if this
   /// [Arg] was not registered on [results]'s parser.
+  ///
+  /// Throws an [ArgumentError] if a different [Arg] instance with identical
+  /// metadata is registered under [name] on [results]'s parser, so parsed CLI
+  /// values are never silently ignored.
   T valueOrDefault(ArgResults results) {
     if (_isRegisteredIn(results)) return _readValue(results);
-    assert(() {
-      final parser = parserOf(results);
-      if (parser != null) {
-        if (parser.options[name] case final option?) {
-          final existing = descriptorOf(option);
-          if (existing is Arg<Object?> && _hasMatchingMetadata(existing)) {
-            throw AssertionError(
-              'Option "--$name" was registered with a different '
-              'Arg instance that has identical metadata, so '
-              'valueOrDefault() would ignore parsed CLI values.\n'
-              '$_nonConstHint',
-            );
-          }
+    final parser = parserOf(results);
+    if (parser != null) {
+      if (parser.options[name] case final option?) {
+        final existing = descriptorOf(option);
+        if (existing is Arg<Object?> && _hasMatchingMetadata(existing)) {
+          throw ArgumentError(
+            'Option "--$name" was registered with a different '
+            'Arg instance that has identical metadata, so '
+            'valueOrDefault() would ignore parsed CLI values.\n'
+            '$_nonConstHint',
+          );
         }
       }
-      return true;
-    }());
+    }
     return _defaultResult;
   }
 
@@ -564,10 +566,9 @@ base class Arg<T> {
     if (raw == null || !results.wasParsed(name)) return _defaultResult;
     try {
       return _fromParser(raw as Object);
-    } on _InvalidIntegerException {
+    } on _ArgFormatException {
       rethrow;
     } on FormatException catch (e) {
-      if (e.message.contains('"--$name"')) rethrow;
       final detail = e.message.isEmpty ? '' : ': ${e.message}';
       throw FormatException(
         'Invalid value for option "--$name"$detail',
@@ -930,9 +931,8 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
   }
 }
 
-final class _InvalidIntegerException implements FormatException {
-  const _InvalidIntegerException(String name, this.source)
-      : message = 'Invalid integer value for option "--$name"';
+base class _ArgFormatException implements FormatException {
+  const _ArgFormatException(this.message, this.source);
 
   @override
   final String message;
@@ -945,4 +945,9 @@ final class _InvalidIntegerException implements FormatException {
 
   @override
   String toString() => 'FormatException: $message ($source)';
+}
+
+final class _InvalidIntegerException extends _ArgFormatException {
+  const _InvalidIntegerException(String name, String source)
+      : super('Invalid integer value for option "--$name"', source);
 }

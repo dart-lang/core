@@ -36,7 +36,7 @@ abstract class ArgBundle {
     final args = this.args;
     final subBundles = this.subBundles;
     if (title case final header?
-        when args.isEmpty || args.any((a) => !a.isRegisteredOnParser(parser))) {
+        when _hasUnregistered(parser, args, subBundles)) {
       parser.addSeparator(header);
     }
     for (final arg in args) {
@@ -46,6 +46,17 @@ abstract class ArgBundle {
       subBundle.register(parser, verboseHelp: verboseHelp, hide: hide);
     }
   }
+
+  static bool _hasUnregistered(
+    ArgParser parser,
+    List<Arg<Object?>> args,
+    List<ArgBundle> subBundles,
+  ) =>
+      args.any((a) => !a.isRegisteredOnParser(parser)) ||
+      subBundles.any(
+        (subBundle) =>
+            _hasUnregistered(parser, subBundle.args, subBundle.subBundles),
+      );
 }
 
 /// An [ArgBundle] that parses its registered options from [ArgResults] into a

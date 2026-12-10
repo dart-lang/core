@@ -198,6 +198,29 @@ void main() {
       );
     });
 
+    test('preserves CliEnum help when values are upcast or mixed List<Enum>',
+        () {
+      final upcastValues = <Enum>[...TestStrategy.values];
+      final upcastOne = Arg.oneOf('one', upcastValues, help: 'One');
+      final upcastMany = Arg.manyOf('many', upcastValues, help: 'Many');
+      final mixedValues = <Enum>[TestStrategy.fastPath, TestMode.debug];
+      final mixed = Arg.oneOf('mixed', mixedValues, help: 'Mixed');
+      final parser = ArgParser()..addArgs([upcastOne, upcastMany, mixed]);
+
+      expect(
+        parser.options['one']!.allowedHelp,
+        {'fast-path': 'Go fast.', 'safe-path': 'Go safely.'},
+      );
+      expect(
+        parser.options['many']!.allowedHelp,
+        {'fast-path': 'Go fast.', 'safe-path': 'Go safely.'},
+      );
+      expect(
+        parser.options['mixed']!.allowedHelp,
+        {'fast-path': 'Go fast.'},
+      );
+    });
+
     test(
       'uses nameMapper and throws FormatException with option name on '
       'unvalidated ArgResults',
@@ -564,6 +587,24 @@ void main() {
               ),
         ),
       );
+
+      final echoesFlag = Arg.string('tag', help: 'Tag').convert(
+        (raw) => throw FormatException('Bad token "--tag" in "$raw".', raw),
+      );
+      final fakeEcho = _FakeArgResults({'tag': '--tag'});
+      expect(
+        () => echoesFlag.value(fakeEcho),
+        throwsA(
+          isA<FormatException>()
+              .having((e) => e.source, 'source', '--tag')
+              .having(
+                (e) => e.message,
+                'message',
+                'Invalid value for option "--tag": '
+                    'Bad token "--tag" in "--tag".',
+              ),
+        ),
+      );
     });
 
     test('can be chained and made required', () {
@@ -653,8 +694,8 @@ void main() {
     });
 
     test(
-      'same-metadata different-instance lookup throws helpful hint and asserts '
-      'in valueOrDefault',
+      'same-metadata different-instance lookup throws helpful hint in value, '
+      'wasParsed, and valueOrDefault',
       () {
         final results =
             (ArgParser()..addArg(makeTarget())).parse(['--target=z']);
@@ -686,7 +727,7 @@ void main() {
         expect(
           () => target.valueOrDefault(results),
           throwsA(
-            isA<AssertionError>().having(
+            isA<ArgumentError>().having(
               (e) => e.message,
               'message',
               allOf(
@@ -706,7 +747,7 @@ void main() {
 
     test(
       'imperative option or distinct descriptor with same name falls back on '
-      'valueOrDefault without asserting',
+      'valueOrDefault without throwing',
       () {
         final imperativeParser = ArgParser()
           ..addFlag(
@@ -814,6 +855,16 @@ void main() {
     test('titles are added once across diamond sub-bundles', () {
       final parser = ArgParser()
         ..registerBundles(const [_BuildBundle(), _ServeBundle()]);
+      expect('Network options:'.allMatches(parser.usage), hasLength(1));
+    });
+
+    test(
+        'titles on subBundles-only bundles are added once across repeat '
+        'registration', () {
+      final parser = ArgParser()
+        ..registerBundle(const _TitledGroupingBundle())
+        ..registerBundle(const _TitledGroupingBundle());
+      expect('Grouping options:'.allMatches(parser.usage), hasLength(1));
       expect('Network options:'.allMatches(parser.usage), hasLength(1));
     });
 
@@ -973,6 +1024,16 @@ class _BuildBundle extends ArgBundle {
 
 class _ServeBundle extends ArgBundle {
   const _ServeBundle();
+
+  @override
+  List<ArgBundle> get subBundles => const [_NetworkBundle()];
+}
+
+class _TitledGroupingBundle extends ArgBundle {
+  const _TitledGroupingBundle();
+
+  @override
+  String get title => 'Grouping options:';
 
   @override
   List<ArgBundle> get subBundles => const [_NetworkBundle()];
