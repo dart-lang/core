@@ -2,7 +2,7 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-/// A single-parser CLI that exercises every `Arg` kind in
+/// A single-parser CLI that exercises every `Arg` factory kind in
 /// `package:args/typed.dart` with a plain [ArgParser] (no `CommandRunner`).
 library;
 
@@ -28,15 +28,8 @@ enum Style implements CliEnum {
 }
 
 /// A plain enum, mapped to CLI names with `nameMapper`.
-enum Lang { en, es, fr }
+enum Channel { stdout, stderr }
 
-String _langName(Lang lang) => switch (lang) {
-      Lang.en => 'english',
-      Lang.es => 'spanish',
-      Lang.fr => 'french',
-    };
-
-// bool
 final helpFlag = Arg.flag(
   'help',
   abbr: 'h',
@@ -50,35 +43,24 @@ final colorFlag = Arg.flag(
   help: 'Force ANSI color on or off. Auto-detected when omitted.',
 ).nullable();
 
-// String (mandatory, so non-nullable)
 final nameOption = Arg.string(
   'name',
   abbr: 'n',
   help: 'Who to greet.',
 ).required();
 
-// String
 final greetingOption = Arg.string(
   'greeting',
   abbr: 'g',
-  help: 'The greeting to use. Ignored when --lang is passed.',
+  help: 'The greeting word to use.',
 ).withDefault('Hello');
 
-// int
 final timesOption = Arg.integer(
   'times',
   abbr: 't',
   help: 'How many times to print the greeting.',
 ).withDefault(1);
 
-// int? converted to String? (the padding itself)
-final indentOption = Arg.integer(
-  'indent',
-  valueHelp: 'COLUMNS',
-  help: 'Indent output by this many columns.',
-).convert((columns) => ' ' * columns);
-
-// Style
 final styleOption = Arg.oneOf(
   'style',
   Style.values,
@@ -86,15 +68,13 @@ final styleOption = Arg.oneOf(
   help: 'How to decorate the greeting.',
 ).withDefault(Style.plain);
 
-// Lang?
-final langOption = Arg.oneOf(
-  'lang',
-  Lang.values,
-  nameMapper: _langName,
-  help: 'Greet in this language instead of using --greeting.',
-);
+final channelsOption = Arg.manyOf(
+  'channel',
+  Channel.values,
+  nameMapper: (channel) => channel == Channel.stdout ? 'out' : 'err',
+  help: 'Output streams to write to.',
+).withDefault(const [Channel.stdout]);
 
-// List<String>, with each element converted
 final tagOption = Arg.multi(
   'tag',
   valueHelp: 'TAG',
@@ -107,19 +87,12 @@ void main(List<String> args) {
       helpFlag,
       nameOption,
       greetingOption,
-      langOption,
       timesOption,
-      indentOption,
       styleOption,
+      channelsOption,
       tagOption,
       colorFlag,
     ]);
-
-  if (args.contains('-h') || args.contains('--help')) {
-    print('Usage: dart run greet.dart --name=<name> [options]\n');
-    print(parser.usage);
-    return;
-  }
 
   final ArgResults results;
   try {
@@ -133,26 +106,21 @@ void main(List<String> args) {
     return;
   }
 
-  final name = nameOption.value(results); // String
-  final greeting = greetingOption.value(results); // String
-  final lang = langOption.value(results); // Lang?
-  final times = timesOption.value(results); // int
-  final indent = indentOption.value(results); // String?
-  final style = styleOption.value(results); // Style
-  final tags = tagOption.value(results); // List<String>
-  final color = colorFlag.value(results); // bool?
-
-  final word = switch (lang) {
-    Lang.en => 'Hello',
-    Lang.es => 'Hola',
-    Lang.fr => 'Bonjour',
-    null => greeting,
-  };
-  if (lang != null && greetingOption.wasParsed(results)) {
-    stderr.writeln('Note: --greeting is ignored because --lang was passed.');
+  if (helpFlag.value(results)) {
+    print('Usage: dart run greet.dart --name=<name> [options]\n');
+    print(parser.usage);
+    return;
   }
 
-  var line = '$word, $name!';
+  final name = nameOption.value(results);
+  final greeting = greetingOption.value(results);
+  final times = timesOption.value(results);
+  final style = styleOption.value(results);
+  final channels = channelsOption.value(results);
+  final tags = tagOption.value(results);
+  final color = colorFlag.value(results);
+
+  var line = '$greeting, $name!';
   if (tags.isNotEmpty) line = '$line ${tags.join(' ')}';
   final lines = switch (style) {
     Style.plain => [line],
@@ -164,11 +132,13 @@ void main(List<String> args) {
       ],
   };
 
-  final useColor = color ?? stdout.supportsAnsiEscapes;
-  final pad = indent ?? '';
-  for (var i = 0; i < times; i++) {
-    for (final l in lines) {
-      print(useColor ? '$pad\x1B[36m$l\x1B[0m' : '$pad$l');
+  for (final channel in channels) {
+    final sink = channel == Channel.stdout ? stdout : stderr;
+    final useColor = color ?? sink.supportsAnsiEscapes;
+    for (var i = 0; i < times; i++) {
+      for (final l in lines) {
+        sink.writeln(useColor ? '\x1B[36m$l\x1B[0m' : l);
+      }
     }
   }
 }

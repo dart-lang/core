@@ -146,8 +146,8 @@ class ArgResults {
   }
 }
 
-/// Returns the [ArgParser] that produced [results], or `null` if [results] is
-/// a custom test double (`Fake` or `Mock`) implementing [ArgResults].
+/// The [ArgParser] that produced [results], or `null` if [results] is a custom
+/// test double (`Fake` or `Mock`) implementing [ArgResults].
 ArgParser? parserOf(ArgResults results) {
   try {
     return results._parser;

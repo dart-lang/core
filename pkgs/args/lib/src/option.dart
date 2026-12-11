@@ -92,7 +92,6 @@ class Option {
   /// All aliases for [name].
   final List<String> aliases;
 
-  Object? _descriptor;
   String? Function(String value, String arg)? _validator;
 
   /// Whether the option is boolean-valued flag.
@@ -202,16 +201,10 @@ class OptionType {
   const OptionType._(this.name);
 }
 
-/// Returns the typed descriptor associated with [option], if any.
-Object? descriptorOf(Option option) {
-  try {
-    return option._descriptor;
-  } on Object {
-    return null;
-  }
-}
-
-/// Returns the typed value validator associated with [option], if any.
+/// The typed value validator associated with [option], if any.
+///
+/// Catches errors from custom test doubles (`Fake` or `Mock`) implementing
+/// [Option] that do not define the private `_validator` field.
 String? Function(String value, String arg)? validatorOf(Option option) {
   try {
     return option._validator;
@@ -225,13 +218,10 @@ String? Function(String value, String arg)? validatorOf(Option option) {
 String? validateOptionValue(Option option, String value, String arg) =>
     option._validator?.call(value, arg);
 
-/// Associates a typed [descriptor] (and optional value [validator]) with
-/// [option].
-void setDescriptorOf(
+/// Associates an optional typed value [validator] with [option].
+void setValidatorOf(
   Option option,
-  Object descriptor, {
   String? Function(String value, String arg)? validator,
-}) {
-  option._descriptor = descriptor;
+) {
   option._validator = validator;
 }

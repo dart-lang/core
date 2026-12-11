@@ -28,35 +28,89 @@ abstract class ArgBundle {
   List<ArgBundle> get subBundles => const [];
 
   /// Registers all [args] and [subBundles] onto [parser].
+  ///
+  /// Registration is idempotent: any [Arg] already registered on [parser] with
+  /// the same instance is skipped, while a conflicting option with the same
+  /// name throws an [ArgumentError].
+  ///
+  /// If [title] is non-null, a usage separator is added only when this bundle
+  /// (or an untitled descendant sub-bundle) contributes at least one
+  /// unregistered option that will be visible in usage output, avoiding
+  /// duplicate or orphaned section headers across diamond or hidden
+  /// registrations.
+  ///
+  /// [verboseHelp] and [hide] are forwarded to each registered [Arg] and
+  /// [subBundles] entry.
   void register(
     ArgParser parser, {
     bool verboseHelp = false,
     bool? hide,
   }) {
-    final args = this.args;
-    final subBundles = this.subBundles;
+    _BundleSnapshot._from(this)._register(
+      parser,
+      verboseHelp: verboseHelp,
+      hide: hide,
+    );
+  }
+}
+
+final class _BundleSnapshot {
+  _BundleSnapshot._from(ArgBundle bundle)
+      : title = bundle.title,
+        args = bundle.args,
+        subBundles = [
+          for (final sub in bundle.subBundles) _BundleSnapshot._from(sub),
+        ];
+
+  final String? title;
+  final List<Arg<Object?>> args;
+  final List<_BundleSnapshot> subBundles;
+
+  void _register(
+    ArgParser parser, {
+    required bool verboseHelp,
+    required bool? hide,
+  }) {
     if (title case final header?
-        when _hasUnregistered(parser, args, subBundles)) {
+        when _hasVisibleUnregistered(
+          parser,
+          verboseHelp: verboseHelp,
+          hide: hide,
+        )) {
       parser.addSeparator(header);
     }
     for (final arg in args) {
       arg.addTo(parser, verboseHelp: verboseHelp, hide: hide);
     }
     for (final subBundle in subBundles) {
-      subBundle.register(parser, verboseHelp: verboseHelp, hide: hide);
+      subBundle._register(parser, verboseHelp: verboseHelp, hide: hide);
     }
   }
 
-  static bool _hasUnregistered(
-    ArgParser parser,
-    List<Arg<Object?>> args,
-    List<ArgBundle> subBundles,
-  ) =>
-      args.any((a) => !a.isRegisteredOnParser(parser)) ||
-      subBundles.any(
-        (subBundle) =>
-            _hasUnregistered(parser, subBundle.args, subBundle.subBundles),
-      );
+  bool _hasVisibleUnregistered(
+    ArgParser parser, {
+    required bool verboseHelp,
+    required bool? hide,
+  }) {
+    if (hide == true) return false;
+    for (final arg in args) {
+      if (arg.isRegisteredOnParser(parser)) continue;
+      final effectiveHide =
+          hide ?? (arg.hide || (arg.verboseOnly && !verboseHelp));
+      if (!effectiveHide) return true;
+    }
+    for (final subBundle in subBundles) {
+      if (subBundle.title != null) continue;
+      if (subBundle._hasVisibleUnregistered(
+        parser,
+        verboseHelp: verboseHelp,
+        hide: hide,
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 /// An [ArgBundle] that parses its registered options from [ArgResults] into a

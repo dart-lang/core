@@ -57,7 +57,7 @@ extension TypedOptionExtension on Option {
   /// The [Arg] that registered this option, or `null` if it was registered
   /// imperatively via [ArgParser.addOption], [ArgParser.addFlag], or
   /// [ArgParser.addMultiOption].
-  Arg<Object?>? get arg => descriptorOf(this) as Arg<Object?>?;
+  Arg<Object?>? get arg => argOf(this);
 
   /// Copies this option into [target], preserving any associated [Arg] and
   /// parse-time value validator.
@@ -117,13 +117,13 @@ extension TypedOptionExtension on Option {
           aliases: aliases,
         );
     }
-    if ((descriptorOf(this), target.options[name])
-        case (final existingDescriptor?, final copiedOption?)) {
-      setDescriptorOf(
-        copiedOption,
-        existingDescriptor,
-        validator: validatorOf(this),
-      );
+    if (target.options[name] case final copiedOption?) {
+      if (argOf(this) case final existingArg?) {
+        setArgOf(copiedOption, existingArg);
+      }
+      if (validatorOf(this) case final existingValidator?) {
+        setValidatorOf(copiedOption, existingValidator);
+      }
     }
   }
 }

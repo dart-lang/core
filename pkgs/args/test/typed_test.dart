@@ -677,7 +677,7 @@ void main() {
         ),
       );
 
-      // Conflict with imperative option omits the non-const descriptor hint.
+      // Conflict with imperative option omits the identity hint.
       expect(
         () => (ArgParser()..addOption('target')).addArg(target),
         throwsA(
@@ -746,7 +746,7 @@ void main() {
     );
 
     test(
-      'imperative option or distinct descriptor with same name falls back on '
+      'imperative option or distinct Arg with same name falls back on '
       'valueOrDefault without throwing',
       () {
         final imperativeParser = ArgParser()
@@ -852,6 +852,32 @@ void main() {
       expect(forcedHiddenParser.options['sub-hidden-opt']!.hide, isTrue);
     });
 
+    test('aliases, allowed, and allowedHelp are unmodifiable copies', () {
+      final aliases = ['c'];
+      final allowed = ['debug', 'release'];
+      final allowedHelp = {'debug': 'Debug mode', 'release': 'Release mode'};
+
+      final opt = Arg.string(
+        'config',
+        help: 'Config',
+        aliases: aliases,
+        allowed: allowed,
+        allowedHelp: allowedHelp,
+      );
+
+      aliases.add('cfg');
+      allowed.add('profile');
+      allowedHelp['profile'] = 'Profile mode';
+
+      expect(opt.aliases, ['c']);
+      expect(opt.allowed, ['debug', 'release']);
+      expect(
+          opt.allowedHelp, {'debug': 'Debug mode', 'release': 'Release mode'});
+      expect(() => opt.aliases.add('x'), throwsUnsupportedError);
+      expect(() => opt.allowed!.add('x'), throwsUnsupportedError);
+      expect(() => opt.allowedHelp!['x'] = 'x', throwsUnsupportedError);
+    });
+
     test('titles are added once across diamond sub-bundles', () {
       final parser = ArgParser()
         ..registerBundles(const [_BuildBundle(), _ServeBundle()]);
@@ -859,14 +885,48 @@ void main() {
     });
 
     test(
-        'titles on subBundles-only bundles are added once across repeat '
-        'registration', () {
-      final parser = ArgParser()
-        ..registerBundle(const _TitledGroupingBundle())
-        ..registerBundle(const _TitledGroupingBundle());
-      expect('Grouping options:'.allMatches(parser.usage), hasLength(1));
-      expect('Network options:'.allMatches(parser.usage), hasLength(1));
-    });
+      'titled parent skips orphaned header when only a titled sub-bundle '
+      'contributes options',
+      () {
+        final parser = ArgParser()
+          ..registerBundle(const _TitledGroupingBundle())
+          ..registerBundle(const _TitledGroupingBundle());
+        expect(parser.usage, isNot(contains('Grouping options:')));
+        expect('Network options:'.allMatches(parser.usage), hasLength(1));
+      },
+    );
+
+    test(
+      'titled parent emits header once when an untitled sub-bundle contributes '
+      'visible options',
+      () {
+        final parser = ArgParser()
+          ..registerBundle(const _TitledUntitledChildBundle())
+          ..registerBundle(const _TitledUntitledChildBundle());
+        expect('Grouping options:'.allMatches(parser.usage), hasLength(1));
+      },
+    );
+
+    test(
+      'titled bundle omits header when all options are hidden or verbose-only',
+      () {
+        final hiddenOnly = ArgParser()
+          ..registerBundle(const _HiddenOnlyBundle());
+        expect(hiddenOnly.usage, isNot(contains('Hidden options:')));
+
+        final verboseHidden = ArgParser()
+          ..registerBundle(const _VerboseOnlyBundle());
+        expect(verboseHidden.usage, isNot(contains('Verbose options:')));
+
+        final verboseShown = ArgParser()
+          ..registerBundle(const _VerboseOnlyBundle(), verboseHelp: true);
+        expect('Verbose options:'.allMatches(verboseShown.usage), hasLength(1));
+
+        final forcedHidden = ArgParser()
+          ..registerBundle(const _NetworkBundle(), hide: true);
+        expect(forcedHidden.usage, isNot(contains('Network options:')));
+      },
+    );
 
     test('ValueArgBundle registers options and parses into a typed value', () {
       const bundle = _ServerValueBundle();
@@ -883,13 +943,17 @@ void main() {
       expect(customConfig.defines, {'env': 'prod', 'debug': 'false'});
     });
 
-    test('ArgBundle.register evaluates args and subBundles once', () {
-      final bundle = _CountingBundle();
-      final parser = ArgParser()..registerBundle(bundle);
+    test('ArgBundle.register evaluates args and subBundles once recursively',
+        () {
+      final leaf = _CountingLeafBundle();
+      final parent = _CountingParentBundle(leaf);
+      final parser = ArgParser()..registerBundle(parent);
 
-      expect(bundle.descriptorsCalls, 1);
-      expect(bundle.subBundlesCalls, 1);
-      expect('Counting options:'.allMatches(parser.usage), hasLength(1));
+      expect(parent.argsCalls, 1);
+      expect(parent.subBundlesCalls, 1);
+      expect(leaf.argsCalls, 1);
+      expect(leaf.subBundlesCalls, 1);
+      expect('Counting parent:'.allMatches(parser.usage), hasLength(1));
     });
 
     test(
@@ -908,7 +972,7 @@ void main() {
         final sourceParser = ArgParser()
           ..addArgs([portOpt, targetOpt, tagsOpt, triOpt, uriOpt]);
 
-        // 1. Lossless copy via Option.copyTo preserves descriptor & validators.
+        // 1. Lossless copy via Option.copyTo preserves Arg & validators.
         final copiedParser = ArgParser();
         for (final option in sourceParser.options.values) {
           option.copyTo(copiedParser, hide: true);
@@ -1117,18 +1181,57 @@ class _SubVisibilityBundle extends ArgBundle {
   List<Arg<Object?>> get args => [subHiddenOpt];
 }
 
-class _CountingBundle extends ArgBundle {
-  int descriptorsCalls = 0;
+class _TitledUntitledChildBundle extends ArgBundle {
+  const _TitledUntitledChildBundle();
+
+  @override
+  String get title => 'Grouping options:';
+
+  @override
+  List<ArgBundle> get subBundles => const [_UntitledPortBundle()];
+}
+
+class _UntitledPortBundle extends ArgBundle {
+  const _UntitledPortBundle();
+
+  @override
+  List<Arg<Object?>> get args => [_port];
+}
+
+class _HiddenOnlyBundle extends ArgBundle {
+  const _HiddenOnlyBundle();
+
+  static final _hidden = Arg.flag('hidden-only', help: 'Hidden', hide: true);
+
+  @override
+  String get title => 'Hidden options:';
+
+  @override
+  List<Arg<Object?>> get args => [_hidden];
+}
+
+class _VerboseOnlyBundle extends ArgBundle {
+  const _VerboseOnlyBundle();
+
+  static final _verboseOnly =
+      Arg.flag('verbose-only', help: 'Verbose', verboseOnly: true);
+
+  @override
+  String get title => 'Verbose options:';
+
+  @override
+  List<Arg<Object?>> get args => [_verboseOnly];
+}
+
+class _CountingLeafBundle extends ArgBundle {
+  int argsCalls = 0;
   int subBundlesCalls = 0;
 
   static final _opt = Arg.flag('counted', help: 'Counted option');
 
   @override
-  String get title => 'Counting options:';
-
-  @override
   List<Arg<Object?>> get args {
-    descriptorsCalls++;
+    argsCalls++;
     return [_opt];
   }
 
@@ -1136,6 +1239,29 @@ class _CountingBundle extends ArgBundle {
   List<ArgBundle> get subBundles {
     subBundlesCalls++;
     return const [];
+  }
+}
+
+class _CountingParentBundle extends ArgBundle {
+  _CountingParentBundle(this._leaf);
+
+  final _CountingLeafBundle _leaf;
+  int argsCalls = 0;
+  int subBundlesCalls = 0;
+
+  @override
+  String get title => 'Counting parent:';
+
+  @override
+  List<Arg<Object?>> get args {
+    argsCalls++;
+    return const [];
+  }
+
+  @override
+  List<ArgBundle> get subBundles {
+    subBundlesCalls++;
+    return [_leaf];
   }
 }
 

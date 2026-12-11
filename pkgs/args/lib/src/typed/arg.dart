@@ -7,6 +7,16 @@ import '../arg_results.dart';
 import '../option.dart';
 import 'cli_enum.dart';
 
+final _optionArgs = Expando<Arg<Object?>>('args.optionArg');
+
+/// The typed [Arg] associated with [option], if any.
+Arg<Object?>? argOf(Option option) => _optionArgs[option];
+
+/// Associates [arg] with [option].
+void setArgOf(Option option, Arg<Object?> arg) {
+  _optionArgs[option] = arg;
+}
+
 /// Typed specification for a command-line option or flag whose parsed value has
 /// type [T].
 ///
@@ -39,11 +49,17 @@ import 'cli_enum.dart';
 ///   [MultiArg.convertEach] to convert elements and optionally
 ///   [MultiArg.withDefault] to provide a default list.
 ///
+/// When chaining `withDefault` on a converted custom non-enum type, default
+/// values are rendered in usage output using `format` (if provided to
+/// [SingleArg.convert] or [MultiArg.convertEach]) or `toString()` otherwise;
+/// override `toString()` or pass `format` so usage output remains readable and
+/// stable under AOT obfuscation.
+///
 /// An [Arg] is the identity key used to read its value, so each instance must
 /// be stored in a top-level, `static final`, or held `final` field — never
 /// allocated inside a getter — and that same instance must be used for both
 /// registration and lookup.
-base class Arg<T> {
+final class Arg<T> {
   Arg._({
     required this.name,
     required this.help,
@@ -56,16 +72,20 @@ base class Arg<T> {
     required this.mandatory,
     required bool validates,
     required this.abbr,
-    required this.aliases,
+    required List<String> aliases,
     required this.valueHelp,
-    required this.allowed,
-    required this.allowedHelp,
+    required List<String>? allowed,
+    required Map<String, String>? allowedHelp,
     required this.hide,
     required this.verboseOnly,
     required this.negatable,
     required this.hideNegatedUsage,
     required this.splitCommas,
-  })  : _type = type,
+  })  : aliases = List.unmodifiable(aliases),
+        allowed = allowed == null ? null : List.unmodifiable(allowed),
+        allowedHelp =
+            allowedHelp == null ? null : Map.unmodifiable(allowedHelp),
+        _type = type,
         _fromParser = fromParser,
         _element = element,
         _format = format,
@@ -341,7 +361,7 @@ base class Arg<T> {
 
   static bool _asBool(Object raw) => raw as bool;
 
-  static const _nonConstHint =
+  static const _identityHint =
       'Hint: Arg instances are compared by identity. Store each '
       'Arg in a top-level, static final, or held final field (and '
       'reuse a single ArgBundle instance if it holds instance-field '
@@ -474,11 +494,8 @@ base class Arg<T> {
       );
     }
     if (parser.options[name] case final option?) {
-      setDescriptorOf(
-        option,
-        this,
-        validator: _validates ? _validate : null,
-      );
+      setArgOf(option, this);
+      setValidatorOf(option, _validates ? _validate : null);
     }
   }
 
@@ -486,6 +503,14 @@ base class Arg<T> {
   ///
   /// Throws an [ArgumentError] if this [Arg] was not registered on
   /// [results]'s parser.
+  ///
+  /// Throws a [StateError] if this option is [mandatory] and was omitted (for
+  /// example, when `--help` bypassed mandatory option validation).
+  ///
+  /// Throws a [FormatException] if [results] contains an unvalidated value that
+  /// fails conversion (for example, from a fake `ArgResults`). Non-
+  /// [FormatException] errors thrown by a converter escape both
+  /// `ArgParser.parse` and reads directly.
   T value(ArgResults results) {
     _checkRegistered(results);
     return _readValue(results);
@@ -497,18 +522,23 @@ base class Arg<T> {
   /// Throws an [ArgumentError] if a different [Arg] instance with identical
   /// metadata is registered under [name] on [results]'s parser, so parsed CLI
   /// values are never silently ignored.
+  ///
+  /// Throws a [StateError] if this option is [mandatory] and was omitted, or a
+  /// [FormatException] if [results] contains an unvalidated value that fails
+  /// conversion. Non-[FormatException] errors thrown by a converter escape
+  /// `ArgParser.parse` and reads directly.
   T valueOrDefault(ArgResults results) {
     if (_isRegisteredIn(results)) return _readValue(results);
     final parser = parserOf(results);
     if (parser != null) {
       if (parser.options[name] case final option?) {
-        final existing = descriptorOf(option);
-        if (existing is Arg<Object?> && _hasMatchingMetadata(existing)) {
+        final existing = argOf(option);
+        if (existing != null && _hasMatchingMetadata(existing)) {
           throw ArgumentError(
             'Option "--$name" was registered with a different '
             'Arg instance that has identical metadata, so '
             'valueOrDefault() would ignore parsed CLI values.\n'
-            '$_nonConstHint',
+            '$_identityHint',
           );
         }
       }
@@ -523,7 +553,9 @@ base class Arg<T> {
   /// `--no-foo`, or omitted).
   ///
   /// Throws an [ArgumentError] if this [Arg] was not registered on
-  /// [results]'s parser.
+  /// [results]'s parser, or a [FormatException] if [results] contains an
+  /// unvalidated value that fails conversion. Non-[FormatException] errors
+  /// thrown by a converter escape `ArgParser.parse` and reads directly.
   T? valueIfParsed(ArgResults results) =>
       wasParsed(results) ? _readValue(results) : null;
 
@@ -543,7 +575,7 @@ base class Arg<T> {
   bool isRegisteredOnParser(ArgParser parser) {
     final option = parser.options[name];
     if (option == null) return false;
-    if (descriptorOf(option) case final existing?) {
+    if (argOf(option) case final existing?) {
       return identical(existing, this);
     }
     // Fallback for parsers cloned imperatively via addFlag/addOption/
@@ -552,7 +584,7 @@ base class Arg<T> {
     return option.type == _type &&
         option.help == help &&
         (option.isMultiple || option.defaultsTo == _parserDefault) &&
-        parser.options.values.every((opt) => descriptorOf(opt) == null);
+        parser.options.values.every((opt) => argOf(opt) == null);
   }
 
   @override
@@ -625,12 +657,12 @@ base class Arg<T> {
     if (_isRegisteredIn(results)) return;
     final parser = parserOf(results);
     if (parser != null && parser.options.containsKey(name)) {
-      final existing = descriptorOf(parser.options[name]!);
-      if (existing is Arg<Object?> && _hasMatchingMetadata(existing)) {
+      final existing = argOf(parser.options[name]!);
+      if (existing != null && _hasMatchingMetadata(existing)) {
         throw ArgumentError(
           'Option "--$name" was registered with a different Arg '
           'instance that has identical metadata.\n'
-          '$_nonConstHint',
+          '$_identityHint',
         );
       }
       throw ArgumentError(
@@ -642,13 +674,13 @@ base class Arg<T> {
 
   bool _isAlreadyRegistered(ArgParser parser) {
     if (parser.options[name] case final existingOption?) {
-      final existing = descriptorOf(existingOption);
+      final existing = argOf(existingOption);
       if (identical(existing, this)) return true;
-      final existingInfo = existing is Arg<Object?>
+      final existingInfo = existing != null
           ? 'Arg (help: "${existing.help}")'
           : 'imperative option';
-      final hint = existing is Arg<Object?> && _hasMatchingMetadata(existing)
-          ? '\n$_nonConstHint'
+      final hint = existing != null && _hasMatchingMetadata(existing)
+          ? '\n$_identityHint'
           : '';
       throw ArgumentError(
         'Conflicting Arg registered for "$name"!\n'
@@ -722,10 +754,8 @@ final class SingleArg<T extends Object> extends Arg<T?> {
   /// An [Arg] that returns [value] when this option is omitted on the command
   /// line.
   ///
-  /// The default is shown in usage output using its `toString()` (or the
-  /// `format` function passed to [convert]). For custom non-enum types chained
-  /// with [withDefault], override `toString()` or pass `format:` to [convert]
-  /// so usage output remains readable (and stable under AOT obfuscation).
+  /// Formats [value] for usage output using the `format` callback from
+  /// [convert] if set, or `toString()` otherwise.
   Arg<T> withDefault(T value) {
     final fromParser = _fromParser;
     return _copy(
@@ -756,21 +786,20 @@ final class SingleArg<T extends Object> extends Arg<T?> {
     );
   }
 
-  /// An [Arg] whose parsed value is converted with [convert].
+  /// An [Arg] whose parsed value is converted with [converter].
   ///
-  /// [convert] runs both during argument parsing (where a [FormatException]
-  /// fails parsing with an `ArgParserException`) and on each [value] read, so
-  /// [convert] must be pure and inexpensive.
+  /// [converter] runs both during argument parsing (where a [FormatException]
+  /// fails parsing with an `ArgParserException`; other errors escape directly)
+  /// and on each [value] read, so [converter] must be pure and inexpensive.
   ///
-  /// When chaining [withDefault] after [convert], the default is shown in usage
-  /// output using [format], or `toString()` if [format] is omitted. For custom
-  /// non-enum types, override `toString()` or pass [format].
+  /// Pass [format] to customize how a default supplied via [withDefault] is
+  /// rendered in usage output.
   SingleArg<R> convert<R extends Object>(
-    R Function(T value) convert, {
+    R Function(T value) converter, {
     String Function(R value)? format,
   }) {
     final element = _element!;
-    R next(String raw) => convert(element(raw) as T);
+    R next(String raw) => converter(element(raw) as T);
     return SingleArg._(
       name: name,
       help: help,
@@ -869,22 +898,20 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
           hideNegatedUsage: false,
         );
 
-  /// An [Arg] in which each parsed value is converted with [convert].
+  /// An [Arg] in which each parsed value is converted with [converter].
   ///
-  /// [convert] runs both during argument parsing (where a [FormatException]
-  /// fails parsing with an `ArgParserException`) and on each [value] read, so
-  /// [convert] must be pure and inexpensive.
+  /// [converter] runs both during argument parsing (where a [FormatException]
+  /// fails parsing with an `ArgParserException`; other errors escape directly)
+  /// and on each [value] read, so [converter] must be pure and inexpensive.
   ///
-  /// When chaining [withDefault] after [convertEach], each default element is
-  /// shown in usage output using [format], or `toString()` if [format] is
-  /// omitted. For custom non-enum types, override `toString()` or pass
-  /// [format].
+  /// Pass [format] to customize how default elements supplied via [withDefault]
+  /// are rendered in usage output.
   MultiArg<R> convertEach<R extends Object>(
-    R Function(E value) convert, {
+    R Function(E value) converter, {
     String Function(R value)? format,
   }) {
     final element = _element!;
-    R next(String raw) => convert(element(raw) as E);
+    R next(String raw) => converter(element(raw) as E);
     return MultiArg._(
       name: name,
       help: help,
@@ -908,11 +935,8 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
   /// An [Arg] that returns an unmodifiable copy of [value] when this option
   /// is omitted on the command line.
   ///
-  /// Each default element is shown in usage output using its `toString()` (or
-  /// the `format` function passed to [convertEach]). For custom non-enum types
-  /// chained with [withDefault], override `toString()` or pass `format:` to
-  /// [convertEach] so usage output remains readable (and stable under AOT
-  /// obfuscation).
+  /// Formats each element for usage output using the `format` callback from
+  /// [convertEach] if set, or `toString()` otherwise.
   Arg<List<E>> withDefault(List<E> value) {
     final unmodifiable = List<E>.unmodifiable(value);
     final format = _format;
