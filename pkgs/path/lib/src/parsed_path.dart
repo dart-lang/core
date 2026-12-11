@@ -188,10 +188,11 @@ class ParsedPath {
   /// Returns k-th last index of the `character` in the `path`.
   ///
   /// If `k` exceeds the count of `character`s in `path`, the left most index
-  /// of the `character` is returned.
+  /// of the `character` is returned. The first character of `path` is never
+  /// counted, and 0 is returned if no other character matches.
   int _kthLastIndexOf(String path, String character, int k) {
     var count = 0, leftMostIndexedCharacter = 0;
-    for (var index = path.length - 1; index >= 0; --index) {
+    for (var index = path.length - 1; index > 0; --index) {
       if (path[index] == character) {
         leftMostIndexedCharacter = index;
         ++count;
