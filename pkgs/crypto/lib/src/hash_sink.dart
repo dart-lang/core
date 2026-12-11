@@ -160,14 +160,19 @@ abstract class HashSink extends ByteConversionSink {
   }
 
   Uint8List _byteDigest() {
-    if (_endian == Endian.host) return digest.buffer.asUint8List();
-
     // Cache the digest locally as `get` could be expensive.
     final cachedDigest = digest;
+    if (_endian == Endian.host) {
+      return cachedDigest.buffer.asUint8List(
+        cachedDigest.offsetInBytes,
+        cachedDigest.lengthInBytes,
+      );
+    }
+
     final byteDigest = Uint8List(cachedDigest.lengthInBytes);
     final byteData = byteDigest.buffer.asByteData();
     for (var i = 0; i < cachedDigest.length; i++) {
-      byteData.setUint32(i * bytesPerWord, cachedDigest[i]);
+      byteData.setUint32(i * bytesPerWord, cachedDigest[i], _endian);
     }
     return byteDigest;
   }
