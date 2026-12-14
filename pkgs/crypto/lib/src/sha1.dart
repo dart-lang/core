@@ -37,6 +37,9 @@ class _Sha1Sink extends HashSink {
   @override
   final digest = Uint32List(5);
 
+  @override
+  List<int> get state => digest;
+
   /// The sixteen words from the original chunk, extended to 80 words.
   ///
   /// This is an instance variable to avoid re-allocating, but its data isn't

@@ -71,6 +71,9 @@ const List<int> _noise = [
 abstract class _Sha32BitSink extends HashSink {
   final Uint32List _digest;
 
+  @override
+  List<int> get state => _digest;
+
   /// The sixteen words from the original chunk, extended to 64 words.
   ///
   /// This is an instance variable to avoid re-allocating, but its data isn't
