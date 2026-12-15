@@ -17,6 +17,22 @@ void setArgOf(Option option, Arg<Object?> arg) {
   _optionArgs[option] = arg;
 }
 
+/// Registers [arg] onto [parser].
+void addArgToParser(
+  ArgParser parser,
+  Arg<Object?> arg, {
+  bool hide = false,
+  String? help,
+}) {
+  arg._addTo(parser, hide: hide, help: help);
+}
+
+/// Whether [arg] is registered on [parser].
+bool isArgRegisteredOnParser(ArgParser parser, Arg<Object?> arg) {
+  final option = parser.options[arg.name];
+  return option != null && identical(argOf(option), arg);
+}
+
 /// Typed specification for a command-line option or flag whose parsed value has
 /// type [T].
 ///
@@ -50,10 +66,10 @@ void setArgOf(Option option, Arg<Object?> arg) {
 ///   [MultiArg.withDefault] to provide a default list.
 ///
 /// When chaining `withDefault` on a converted custom non-enum type, default
-/// values are rendered in usage output using `format` (if provided to
-/// [SingleArg.convert] or [MultiArg.convertEach]) or `toString()` otherwise;
-/// override `toString()` or pass `format` so usage output remains readable and
-/// stable under AOT obfuscation.
+/// values are rendered in usage output using `defaultHelp` (on
+/// [SingleArg.withDefault]), `format` (on [MultiArg.withDefault]), or
+/// `toString()` otherwise; override `toString()` or pass `defaultHelp`/`format`
+/// so usage output remains readable and stable under AOT obfuscation.
 ///
 /// An [Arg] is the identity key used to read its value, so each instance must
 /// be stored in a top-level, `static final`, or held `final` field — never
@@ -77,7 +93,6 @@ final class Arg<T> {
     required List<String>? allowed,
     required Map<String, String>? allowedHelp,
     required this.hide,
-    required this.verboseOnly,
     required this.negatable,
     required this.hideNegatedUsage,
     required this.splitCommas,
@@ -106,7 +121,6 @@ final class Arg<T> {
     bool negatable = true,
     bool hideNegatedUsage = false,
     bool hide = false,
-    bool verboseOnly = false,
   }) =>
       FlagArg._(
         name: name,
@@ -114,7 +128,6 @@ final class Arg<T> {
         abbr: abbr,
         aliases: aliases,
         hide: hide,
-        verboseOnly: verboseOnly,
         negatable: negatable,
         hideNegatedUsage: hideNegatedUsage,
       );
@@ -129,7 +142,6 @@ final class Arg<T> {
     List<String>? allowed,
     Map<String, String>? allowedHelp,
     bool hide = false,
-    bool verboseOnly = false,
   }) =>
       _single(
         name,
@@ -143,7 +155,6 @@ final class Arg<T> {
         allowed: allowed,
         allowedHelp: allowedHelp,
         hide: hide,
-        verboseOnly: verboseOnly,
       );
 
   /// A single-value integer option.
@@ -158,7 +169,6 @@ final class Arg<T> {
     List<int>? allowed,
     Map<int, String>? allowedHelp,
     bool hide = false,
-    bool verboseOnly = false,
   }) =>
       _single(
         name,
@@ -178,14 +188,16 @@ final class Arg<T> {
                   '$key': value,
               },
         hide: hide,
-        verboseOnly: verboseOnly,
       );
 
   /// A single-value option that selects one of the enum [values].
   ///
   /// The allowed command-line strings are the result of [nameMapper] if passed,
   /// [CliEnum.cliName] for enums that implement [CliEnum] (which also provides
-  /// per-value help), and the enum value's `name` otherwise.
+  /// optional per-value [CliEnum.help]), and the enum value's `name` otherwise.
+  ///
+  /// Throws an [ArgumentError] if two values in [values] map to the same
+  /// command-line string.
   static SingleArg<E> oneOf<E extends Enum>(
     String name,
     List<E> values, {
@@ -194,12 +206,12 @@ final class Arg<T> {
     String? abbr,
     List<String> aliases = const [],
     String? valueHelp,
-    Map<String, String>? allowedHelp,
+    Map<E, String>? allowedHelp,
     bool hide = false,
-    bool verboseOnly = false,
   }) {
     final formatName = _enumFormatName(nameMapper);
-    final parseElement = _enumElementParser(name, values, formatName);
+    final byName = _enumValueMap(values, formatName);
+    final parseElement = _enumElementParser(name, byName);
 
     return _single(
       name,
@@ -210,10 +222,9 @@ final class Arg<T> {
       abbr: abbr,
       aliases: aliases,
       valueHelp: valueHelp,
-      allowed: [for (final value in values) formatName(value)],
-      allowedHelp: allowedHelp ?? _enumAllowedHelp(values, formatName),
+      allowed: byName.keys.toList(growable: false),
+      allowedHelp: _resolveEnumAllowedHelp(values, allowedHelp, formatName),
       hide: hide,
-      verboseOnly: verboseOnly,
     );
   }
 
@@ -221,8 +232,11 @@ final class Arg<T> {
   ///
   /// Defaults to an empty unmodifiable list. The allowed command-line strings
   /// are the result of [nameMapper] if passed, [CliEnum.cliName] for enums that
-  /// implement [CliEnum] (which also provides per-value help), and the enum
-  /// value's `name` otherwise.
+  /// implement [CliEnum] (which also provides optional per-value
+  /// [CliEnum.help]), and the enum value's `name` otherwise.
+  ///
+  /// Throws an [ArgumentError] if two values in [values] map to the same
+  /// command-line string.
   static MultiArg<E> manyOf<E extends Enum>(
     String name,
     List<E> values, {
@@ -231,13 +245,13 @@ final class Arg<T> {
     String? abbr,
     List<String> aliases = const [],
     String? valueHelp,
-    Map<String, String>? allowedHelp,
+    Map<E, String>? allowedHelp,
     bool splitCommas = true,
     bool hide = false,
-    bool verboseOnly = false,
   }) {
     final formatName = _enumFormatName(nameMapper);
-    final parseElement = _enumElementParser(name, values, formatName);
+    final byName = _enumValueMap(values, formatName);
+    final parseElement = _enumElementParser(name, byName);
 
     return MultiArg._(
       name: name,
@@ -251,10 +265,9 @@ final class Arg<T> {
       abbr: abbr,
       aliases: aliases,
       valueHelp: valueHelp,
-      allowed: [for (final value in values) formatName(value)],
-      allowedHelp: allowedHelp ?? _enumAllowedHelp(values, formatName),
+      allowed: byName.keys.toList(growable: false),
+      allowedHelp: _resolveEnumAllowedHelp(values, allowedHelp, formatName),
       hide: hide,
-      verboseOnly: verboseOnly,
       splitCommas: splitCommas,
     );
   }
@@ -270,7 +283,6 @@ final class Arg<T> {
     Map<String, String>? allowedHelp,
     bool splitCommas = true,
     bool hide = false,
-    bool verboseOnly = false,
   }) =>
       MultiArg._(
         name: name,
@@ -287,7 +299,6 @@ final class Arg<T> {
         allowed: allowed,
         allowedHelp: allowedHelp,
         hide: hide,
-        verboseOnly: verboseOnly,
         splitCommas: splitCommas,
       );
 
@@ -303,7 +314,6 @@ final class Arg<T> {
     required List<String>? allowed,
     required Map<String, String>? allowedHelp,
     required bool hide,
-    required bool verboseOnly,
   }) =>
       SingleArg._(
         name: name,
@@ -318,7 +328,6 @@ final class Arg<T> {
         allowed: allowed,
         allowedHelp: allowedHelp,
         hide: hide,
-        verboseOnly: verboseOnly,
       );
 
   static String Function(E) _enumFormatName<E extends Enum>(
@@ -330,29 +339,52 @@ final class Arg<T> {
         return value.name;
       };
 
-  static E Function(String) _enumElementParser<E extends Enum>(
-    String name,
-    List<E> values,
-    String Function(E) formatName,
-  ) =>
-      (raw) {
-        for (final value in values) {
-          if (formatName(value) == raw) return value;
-        }
-        throw _ArgFormatException(
-          'Invalid enum value for option "--$name"',
-          raw,
-        );
-      };
-
-  static Map<String, String>? _enumAllowedHelp<E extends Enum>(
+  static Map<String, E> _enumValueMap<E extends Enum>(
     List<E> values,
     String Function(E) formatName,
   ) {
+    final byName = <String, E>{};
+    for (final value in values) {
+      final cliName = formatName(value);
+      if (byName.containsKey(cliName)) {
+        throw ArgumentError.value(
+          values,
+          'values',
+          'Duplicate CLI name "$cliName" for enum values '
+              '${byName[cliName]} and $value.',
+        );
+      }
+      byName[cliName] = value;
+    }
+    return Map.unmodifiable(byName);
+  }
+
+  static E Function(String) _enumElementParser<E extends Enum>(
+    String name,
+    Map<String, E> byName,
+  ) =>
+      (raw) =>
+          byName[raw] ??
+          (throw _ArgFormatException(
+            'Invalid enum value for option "--$name"',
+            raw,
+          ));
+
+  static Map<String, String>? _resolveEnumAllowedHelp<E extends Enum>(
+    List<E> values,
+    Map<E, String>? allowedHelp,
+    String Function(E) formatName,
+  ) {
+    if (allowedHelp != null) {
+      return {
+        for (final MapEntry(:key, :value) in allowedHelp.entries)
+          formatName(key): value,
+      };
+    }
     final help = {
       for (final value in values)
         if (value case final CliEnum cliEnum)
-          formatName(value): cliEnum.helpText,
+          if (cliEnum.help case final helpText?) formatName(value): helpText,
     };
     return help.isEmpty ? null : help;
   }
@@ -363,9 +395,8 @@ final class Arg<T> {
 
   static const _identityHint =
       'Hint: Arg instances are compared by identity. Store each '
-      'Arg in a top-level, static final, or held final field (and '
-      'reuse a single ArgBundle instance if it holds instance-field '
-      'args) rather than allocating new Arg instances inside a getter.';
+      'Arg in a top-level, static final, or held final field '
+      'rather than allocating new Arg instances inside a getter.';
 
   /// The CLI option name without leading dashes.
   final String name;
@@ -400,10 +431,6 @@ final class Arg<T> {
   /// Whether to hide this option from usage output by default.
   final bool hide;
 
-  /// Whether to hide this option from usage output unless `verboseHelp: true`
-  /// is passed to [addTo].
-  final bool verboseOnly;
-
   /// Whether this flag can be negated with a `--no-` prefix.
   final bool negatable;
 
@@ -437,23 +464,14 @@ final class Arg<T> {
   /// Whether [_element] is run when arguments are parsed.
   final bool _validates;
 
-  /// Registers this option with [parser], retaining [Arg] identity on the
-  /// created [Option] so duplicate registrations of the same [Arg] instance are
-  /// idempotent and conflicting instances throw an [ArgumentError].
-  ///
-  /// When [verboseHelp] is `false`, options with [verboseOnly] set to `true`
-  /// are hidden from usage output. Passing [hide] or [help] overrides this
-  /// [Arg]'s default visibility or help text for [parser] while preserving
-  /// [Arg] identity.
-  void addTo(
+  void _addTo(
     ArgParser parser, {
-    bool verboseHelp = false,
-    bool? hide,
+    bool hide = false,
     String? help,
   }) {
     if (_isAlreadyRegistered(parser)) return;
     final effectiveHelp = help ?? this.help;
-    final effectiveHide = hide ?? (this.hide || (verboseOnly && !verboseHelp));
+    final effectiveHide = hide || this.hide;
 
     if (_type == OptionType.flag) {
       parser.addFlag(
@@ -516,12 +534,13 @@ final class Arg<T> {
     return _readValue(results);
   }
 
-  /// The parsed value for this option in [results], or [defaultsTo] if this
-  /// [Arg] was not registered on [results]'s parser.
+  /// The parsed value for this option in [results], or [defaultsTo] if no
+  /// option named [name] is registered on [results]'s parser.
   ///
-  /// Throws an [ArgumentError] if a different [Arg] instance with identical
-  /// metadata is registered under [name] on [results]'s parser, so parsed CLI
-  /// values are never silently ignored.
+  /// Throws an [ArgumentError] if a different option (imperative or another
+  /// [Arg]) is registered under [name] on [results]'s parser, so parsed CLI
+  /// values are never silently ignored. Check [isRegistered] first when a
+  /// parser may intentionally register an unrelated option with the same name.
   ///
   /// Throws a [StateError] if this option is [mandatory] and was omitted, or a
   /// [FormatException] if [results] contains an unvalidated value that fails
@@ -530,18 +549,21 @@ final class Arg<T> {
   T valueOrDefault(ArgResults results) {
     if (_isRegisteredIn(results)) return _readValue(results);
     final parser = parserOf(results);
-    if (parser != null) {
-      if (parser.options[name] case final option?) {
-        final existing = argOf(option);
-        if (existing != null && _hasMatchingMetadata(existing)) {
-          throw ArgumentError(
-            'Option "--$name" was registered with a different '
-            'Arg instance that has identical metadata, so '
-            'valueOrDefault() would ignore parsed CLI values.\n'
-            '$_identityHint',
-          );
-        }
+    if (parser != null && parser.options.containsKey(name)) {
+      final existing = argOf(parser.options[name]!);
+      if (existing != null && _hasMatchingMetadata(existing)) {
+        throw ArgumentError(
+          'Option "--$name" was registered with a different '
+          'Arg instance that has identical metadata, so '
+          'valueOrDefault() would ignore parsed CLI values.\n'
+          '$_identityHint',
+        );
       }
+      throw ArgumentError(
+        'Option "--$name" was not registered using this Arg. '
+        'Check isRegistered(results) before reading when a parser may '
+        'register a different option with the same name.',
+      );
     }
     return _defaultResult;
   }
@@ -570,22 +592,6 @@ final class Arg<T> {
 
   /// Whether this [Arg] is registered on [results]'s parser.
   bool isRegistered(ArgResults results) => _isRegisteredIn(results);
-
-  /// Whether this [Arg] is registered on [parser].
-  bool isRegisteredOnParser(ArgParser parser) {
-    final option = parser.options[name];
-    if (option == null) return false;
-    if (argOf(option) case final existing?) {
-      return identical(existing, this);
-    }
-    // Fallback for parsers cloned imperatively via addFlag/addOption/
-    // addMultiOption (where no option on [parser] carries an Arg) when
-    // metadata matches.
-    return option.type == _type &&
-        option.help == help &&
-        (option.isMultiple || option.defaultsTo == _parserDefault) &&
-        parser.options.values.every((opt) => argOf(opt) == null);
-  }
 
   @override
   String toString() => 'Arg<$T>(--$name)';
@@ -631,7 +637,7 @@ final class Arg<T> {
   }
 
   bool _isRegisteredIn(ArgResults results) => switch (parserOf(results)) {
-        final parser? => isRegisteredOnParser(parser),
+        final parser? => isArgRegisteredOnParser(parser, this),
         null => true,
       };
 
@@ -717,7 +723,6 @@ final class Arg<T> {
         allowed: allowed,
         allowedHelp: allowedHelp,
         hide: hide,
-        verboseOnly: verboseOnly,
         negatable: negatable,
         hideNegatedUsage: hideNegatedUsage,
         splitCommas: splitCommas,
@@ -740,7 +745,6 @@ final class SingleArg<T extends Object> extends Arg<T?> {
     required super.allowed,
     required super.allowedHelp,
     required super.hide,
-    required super.verboseOnly,
   }) : super._(
           type: OptionType.single,
           defaultsTo: null,
@@ -754,16 +758,16 @@ final class SingleArg<T extends Object> extends Arg<T?> {
   /// An [Arg] that returns [value] when this option is omitted on the command
   /// line.
   ///
-  /// Formats [value] for usage output using the `format` callback from
-  /// [convert] if set, or `toString()` otherwise.
-  Arg<T> withDefault(T value) {
+  /// Pass [defaultHelp] to customize how [value] is rendered in usage output;
+  /// otherwise uses the enum's CLI name (for [Arg.oneOf]) or `toString()`.
+  Arg<T> withDefault(T value, {String? defaultHelp}) {
     final fromParser = _fromParser;
     return _copy(
       fromParser: (raw) => fromParser(raw) as T,
       element: _element,
       format: _format,
       defaultsTo: value,
-      parserDefault: _format(value),
+      parserDefault: defaultHelp ?? _format(value),
       mandatory: false,
       validates: _validates,
     );
@@ -791,13 +795,7 @@ final class SingleArg<T extends Object> extends Arg<T?> {
   /// [converter] runs both during argument parsing (where a [FormatException]
   /// fails parsing with an `ArgParserException`; other errors escape directly)
   /// and on each [value] read, so [converter] must be pure and inexpensive.
-  ///
-  /// Pass [format] to customize how a default supplied via [withDefault] is
-  /// rendered in usage output.
-  SingleArg<R> convert<R extends Object>(
-    R Function(T value) converter, {
-    String Function(R value)? format,
-  }) {
+  SingleArg<R> convert<R extends Object>(R Function(T value) converter) {
     final element = _element!;
     R next(String raw) => converter(element(raw) as T);
     return SingleArg._(
@@ -805,7 +803,7 @@ final class SingleArg<T extends Object> extends Arg<T?> {
       help: help,
       fromParser: (raw) => next(raw as String),
       element: next,
-      format: format == null ? Arg._toString : (value) => format(value as R),
+      format: Arg._toString,
       validates: true,
       abbr: abbr,
       aliases: aliases,
@@ -813,7 +811,6 @@ final class SingleArg<T extends Object> extends Arg<T?> {
       allowed: allowed,
       allowedHelp: allowedHelp,
       hide: hide,
-      verboseOnly: verboseOnly,
     );
   }
 }
@@ -827,7 +824,6 @@ final class FlagArg extends Arg<bool> {
     required super.abbr,
     required super.aliases,
     required super.hide,
-    required super.verboseOnly,
     required super.negatable,
     required super.hideNegatedUsage,
   }) : super._(
@@ -887,7 +883,6 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
     required super.allowed,
     required super.allowedHelp,
     required super.hide,
-    required super.verboseOnly,
     required super.splitCommas,
   }) : super._(
           type: OptionType.multiple,
@@ -903,13 +898,7 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
   /// [converter] runs both during argument parsing (where a [FormatException]
   /// fails parsing with an `ArgParserException`; other errors escape directly)
   /// and on each [value] read, so [converter] must be pure and inexpensive.
-  ///
-  /// Pass [format] to customize how default elements supplied via [withDefault]
-  /// are rendered in usage output.
-  MultiArg<R> convertEach<R extends Object>(
-    R Function(E value) converter, {
-    String Function(R value)? format,
-  }) {
+  MultiArg<R> convertEach<R extends Object>(R Function(E value) converter) {
     final element = _element!;
     R next(String raw) => converter(element(raw) as E);
     return MultiArg._(
@@ -919,7 +908,7 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
         (raw as List<Object?>).map((item) => next(item as String)),
       ),
       element: next,
-      format: format == null ? Arg._toString : (value) => format(value as R),
+      format: Arg._toString,
       validates: true,
       abbr: abbr,
       aliases: aliases,
@@ -927,7 +916,6 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
       allowed: allowed,
       allowedHelp: allowedHelp,
       hide: hide,
-      verboseOnly: verboseOnly,
       splitCommas: splitCommas,
     );
   }
@@ -935,18 +923,22 @@ final class MultiArg<E extends Object> extends Arg<List<E>> {
   /// An [Arg] that returns an unmodifiable copy of [value] when this option
   /// is omitted on the command line.
   ///
-  /// Formats each element for usage output using the `format` callback from
-  /// [convertEach] if set, or `toString()` otherwise.
-  Arg<List<E>> withDefault(List<E> value) {
+  /// Pass [format] to customize how each default element is rendered in usage
+  /// output; otherwise uses the enum's CLI name (for [Arg.manyOf]) or
+  /// `toString()`.
+  Arg<List<E>> withDefault(
+    List<E> value, {
+    String Function(E value)? format,
+  }) {
     final unmodifiable = List<E>.unmodifiable(value);
-    final format = _format;
+    final formatElement = format ?? _format;
     final parserDefault = List<String>.unmodifiable([
-      for (final item in unmodifiable) format(item),
+      for (final item in unmodifiable) formatElement(item),
     ]);
     return _copy(
       fromParser: _fromParser,
       element: _element,
-      format: format,
+      format: _format,
       defaultsTo: unmodifiable,
       parserDefault: parserDefault,
       mandatory: false,

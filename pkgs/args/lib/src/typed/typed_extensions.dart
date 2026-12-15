@@ -7,48 +7,76 @@ import '../option.dart';
 import 'arg.dart';
 import 'arg_bundle.dart';
 
-/// Extension on [ArgParser] to register [Arg] and [ArgBundle] instances.
+/// Extension on [ArgParser] to register and query [Arg] and [ArgBundle]
+/// instances.
 extension TypedArgParserExtension on ArgParser {
   /// Adds [arg] to this parser.
+  ///
+  /// Registration is idempotent: adding the same [Arg] instance again is a
+  /// no-op, while a conflicting option with the same name throws an
+  /// [ArgumentError].
+  ///
+  /// Pass `hide: true` to additionally hide this option from usage output even
+  /// if `arg.hide` is `false`. Passing [help] overrides `arg.help` for this
+  /// parser while preserving [Arg] identity.
   void addArg(
     Arg<Object?> arg, {
-    bool verboseHelp = false,
-    bool? hide,
+    bool hide = false,
     String? help,
   }) {
-    arg.addTo(this, verboseHelp: verboseHelp, hide: hide, help: help);
+    addArgToParser(this, arg, hide: hide, help: help);
   }
 
-  /// Adds [args] to this parser.
+  /// Adds each element of [args] to this parser.
+  ///
+  /// Pass `hide: true` to additionally hide all added options from usage
+  /// output.
   void addArgs(
     Iterable<Arg<Object?>> args, {
-    bool verboseHelp = false,
-    bool? hide,
+    bool hide = false,
   }) {
     for (final arg in args) {
-      arg.addTo(this, verboseHelp: verboseHelp, hide: hide);
+      addArgToParser(this, arg, hide: hide);
     }
   }
 
-  /// Registers [bundle] onto this parser.
-  void registerBundle(
+  /// Adds all [ArgBundle.args] and [ArgBundle.subBundles] of [bundle] to this
+  /// parser.
+  ///
+  /// Registration is idempotent: any [Arg] already registered on this parser
+  /// with the same instance is skipped, while a conflicting option with the
+  /// same name throws an [ArgumentError].
+  ///
+  /// If `bundle.title` is non-null, a usage separator is added only when
+  /// [bundle] (or an untitled descendant sub-bundle) contributes at least one
+  /// unregistered option that will be visible in usage output, avoiding
+  /// duplicate or orphaned section headers across diamond or hidden
+  /// registrations.
+  ///
+  /// Pass `hide: true` to additionally hide all options registered by [bundle]
+  /// and its sub-bundles (and suppress section headers).
+  void addBundle(
     ArgBundle bundle, {
-    bool verboseHelp = false,
-    bool? hide,
+    bool hide = false,
   }) {
-    bundle.register(this, verboseHelp: verboseHelp, hide: hide);
+    addBundleToParser(this, bundle, hide: hide);
   }
 
-  /// Registers [bundles] onto this parser.
-  void registerBundles(
+  /// Adds each element of [bundles] to this parser.
+  ///
+  /// Pass `hide: true` to additionally hide all options registered by [bundles]
+  /// (and suppress section headers).
+  void addBundles(
     Iterable<ArgBundle> bundles, {
-    bool verboseHelp = false,
-    bool? hide,
+    bool hide = false,
   }) {
     for (final bundle in bundles) {
-      bundle.register(this, verboseHelp: verboseHelp, hide: hide);
+      addBundleToParser(this, bundle, hide: hide);
     }
   }
+
+  /// Whether [arg] is registered on this parser.
+  bool hasArg(Arg<Object?> arg) => isArgRegisteredOnParser(this, arg);
 }
 
 /// Extension on [Option] exposing its associated [Arg], if any, and copying

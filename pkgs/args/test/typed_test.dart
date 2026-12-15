@@ -221,6 +221,71 @@ void main() {
       );
     });
 
+    test('supports typed Map<E, String> allowedHelp and nullable CliEnum.help',
+        () {
+      final mode = Arg.oneOf(
+        'mode',
+        TestMode.values,
+        nameMapper: (m) => m.name.toUpperCase(),
+        allowedHelp: const {
+          TestMode.debug: 'Debug build',
+          TestMode.release: 'Release build',
+        },
+        help: 'Mode',
+      );
+      final nullableHelp = Arg.oneOf(
+        'partial',
+        TestNullableHelp.values,
+        help: 'Partial help',
+      );
+      final noHelp = Arg.oneOf(
+        'kebab',
+        TestNoHelp.values,
+        help: 'No per-value help',
+      );
+      final parser = ArgParser()..addArgs([mode, nullableHelp, noHelp]);
+
+      expect(
+        parser.options['mode']!.allowedHelp,
+        {'DEBUG': 'Debug build', 'RELEASE': 'Release build'},
+      );
+      expect(
+        parser.options['partial']!.allowedHelp,
+        {'with-help': 'Has help.'},
+      );
+      expect(parser.options['kebab']!.allowedHelp, isNull);
+    });
+
+    test(
+        'isolates values from caller list mutation and rejects duplicate names',
+        () {
+      final mutableValues = [TestMode.debug, TestMode.release];
+      final mode = Arg.oneOf('mode', mutableValues, help: 'Mode');
+      mutableValues.clear();
+
+      final parser = ArgParser()..addArg(mode);
+      expect(mode.value(parser.parse(['--mode=release'])), TestMode.release);
+
+      expect(
+        () => Arg.oneOf(
+          'dup',
+          TestMode.values,
+          nameMapper: (_) => 'same',
+          help: 'Dup',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => Arg.manyOf(
+          'dup-many',
+          TestMode.values,
+          nameMapper: (_) => 'same',
+          help: 'Dup',
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test(
       'uses nameMapper and throws FormatException with option name on '
       'unvalidated ArgResults',
@@ -291,7 +356,8 @@ void main() {
       );
     });
 
-    test('supports CliEnum, nameMapper, and convertEach', () {
+    test('supports CliEnum, typed allowedHelp, nameMapper, and convertEach',
+        () {
       final strategies = Arg.manyOf(
         'strategies',
         TestStrategy.values,
@@ -301,6 +367,7 @@ void main() {
         'modes',
         TestMode.values,
         nameMapper: (m) => m.name.toUpperCase(),
+        allowedHelp: const {TestMode.debug: 'Debug'},
         help: 'Modes',
       ).convertEach((m) => 'mode:${m.name}');
 
@@ -309,6 +376,7 @@ void main() {
         parser.options['strategies']!.allowedHelp,
         {'fast-path': 'Go fast.', 'safe-path': 'Go safely.'},
       );
+      expect(parser.options['modes']!.allowedHelp, {'DEBUG': 'Debug'});
       final results = parser.parse([
         '--strategies=fast-path,safe-path',
         '--modes=DEBUG,RELEASE',
@@ -447,12 +515,11 @@ void main() {
       final ports = Arg.multi('port', help: 'Ports').convertEach(int.parse);
       final durations = Arg.multi('delay', help: 'Delays')
           .convertEach(int.parse)
-          .convertEach(
-            (seconds) => Duration(seconds: seconds),
-            format: (duration) => '${duration.inSeconds}s',
-          )
+          .convertEach((seconds) => Duration(seconds: seconds))
           .withDefault(
-              [const Duration(seconds: 5), const Duration(seconds: 10)]);
+        const [Duration(seconds: 5), Duration(seconds: 10)],
+        format: (duration) => '${duration.inSeconds}s',
+      );
 
       final parser = ArgParser()..addArgs([ports, durations]);
       final List<int> portValues = ports.value(parser.parse(['--port=1,2']));
@@ -511,8 +578,7 @@ void main() {
         }
         return Duration(seconds: seconds);
       },
-      format: (duration) => '${duration.inSeconds}',
-    ).withDefault(const Duration(seconds: 60));
+    ).withDefault(const Duration(seconds: 60), defaultHelp: '60');
     final bareError = Arg.string('bare', help: 'Bare')
         .convert((_) => throw const FormatException());
 
@@ -746,8 +812,8 @@ void main() {
     );
 
     test(
-      'imperative option or distinct Arg with same name falls back on '
-      'valueOrDefault without throwing',
+      'imperative option or distinct Arg with same name throws on value and '
+      'valueOrDefault',
       () {
         final imperativeParser = ArgParser()
           ..addFlag(
@@ -757,6 +823,7 @@ void main() {
           );
         final imperativeResults = imperativeParser.parse(['--fatal-warnings']);
         expect(commonFatalWarnings.isRegistered(imperativeResults), isFalse);
+        expect(imperativeParser.hasArg(commonFatalWarnings), isFalse);
         expect(
           () => commonFatalWarnings.value(imperativeResults),
           throwsA(
@@ -767,10 +834,24 @@ void main() {
             ),
           ),
         );
-        expect(commonFatalWarnings.valueOrDefault(imperativeResults), isFalse);
+        expect(
+          () => commonFatalWarnings.valueOrDefault(imperativeResults),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('was not registered using this Arg'),
+                contains('isRegistered(results)'),
+              ),
+            ),
+          ),
+        );
 
         final analyzeParser = ArgParser()..addArg(analyzeFatalWarnings);
         final analyzeResults = analyzeParser.parse([]);
+        expect(analyzeParser.hasArg(analyzeFatalWarnings), isTrue);
+        expect(analyzeParser.hasArg(commonFatalWarnings), isFalse);
         expect(analyzeFatalWarnings.value(analyzeResults), isTrue);
         expect(
           () => commonFatalWarnings.value(analyzeResults),
@@ -780,25 +861,27 @@ void main() {
           () => stringCollision.value(analyzeResults),
           throwsArgumentError,
         );
-        expect(commonFatalWarnings.valueOrDefault(analyzeResults), isFalse);
-        expect(stringCollision.valueOrDefault(analyzeResults), isNull);
+        expect(
+          () => commonFatalWarnings.valueOrDefault(analyzeResults),
+          throwsArgumentError,
+        );
+        expect(
+          () => stringCollision.valueOrDefault(analyzeResults),
+          throwsArgumentError,
+        );
       },
     );
 
-    test('supports verboseOnly, hide, and help overrides', () {
-      final advanced = Arg.flag(
-        'advanced',
-        help: 'Advanced',
-        verboseOnly: true,
-      );
-      expect((ArgParser()..addArg(advanced)).usage, isEmpty);
-      expect(
-        (ArgParser()..addArg(advanced, verboseHelp: true)).usage,
-        contains('--[no-]advanced'),
-      );
+    test('supports hide (additionally hide) and help overrides', () {
+      final hidden = Arg.flag('hidden', help: 'Hidden', hide: true);
+      expect((ArgParser()..addArg(hidden)).usage, isEmpty);
+      // hide: false never unhides an Arg declared hide: true.
+      expect((ArgParser()..addArg(hidden, hide: false)).usage, isEmpty);
+
       final overridden = ArgParser()..addArg(target, help: 'Overridden');
       expect(overridden.usage, contains('Overridden'));
       expect(overridden.options['target']!.arg, same(target));
+      expect(overridden.hasArg(target), isTrue);
       expect((ArgParser()..addArg(target, hide: true)).usage, isEmpty);
     });
   });
@@ -828,27 +911,40 @@ void main() {
       );
     });
 
-    test('ArgBundle hide and verboseHelp overrides propagate to sub-bundles',
-        () {
-      const bundle = _VisibilityBundle();
+    test('ArgBundle stores unmodifiable args and subBundles copies', () {
+      final args = <Arg<Object?>>[_port];
+      final subBundles = <ArgBundle>[_networkBundle];
+      final bundle = ArgBundle(
+        title: 'Custom:',
+        args: args,
+        subBundles: subBundles,
+      );
+      args.clear();
+      subBundles.clear();
 
-      final defaultParser = ArgParser()..registerBundle(bundle);
+      expect(bundle.args, [_port]);
+      expect(bundle.subBundles, [_networkBundle]);
+      expect(() => bundle.args.add(_verbose), throwsUnsupportedError);
+      expect(() => bundle.subBundles.add(_serveBundle), throwsUnsupportedError);
+    });
+
+    test('ArgBundle hide additionally hides options across sub-bundles', () {
+      final defaultParser = ArgParser()..addBundle(_visibilityBundle);
       expect(defaultParser.options['visible-opt']!.hide, isFalse);
       expect(defaultParser.options['hidden-opt']!.hide, isTrue);
-      expect(defaultParser.options['verbose-opt']!.hide, isTrue);
       expect(defaultParser.options['sub-hidden-opt']!.hide, isTrue);
 
-      final unhiddenParser = ArgParser()..registerBundle(bundle, hide: false);
-      expect(unhiddenParser.options['visible-opt']!.hide, isFalse);
-      expect(unhiddenParser.options['hidden-opt']!.hide, isFalse);
-      expect(unhiddenParser.options['verbose-opt']!.hide, isFalse);
-      expect(unhiddenParser.options['sub-hidden-opt']!.hide, isFalse);
+      // hide: false never unhides options declared hide: true.
+      final explicitFalseParser = ArgParser()
+        ..addBundle(_visibilityBundle, hide: false);
+      expect(explicitFalseParser.options['visible-opt']!.hide, isFalse);
+      expect(explicitFalseParser.options['hidden-opt']!.hide, isTrue);
+      expect(explicitFalseParser.options['sub-hidden-opt']!.hide, isTrue);
 
       final forcedHiddenParser = ArgParser()
-        ..registerBundles(const [bundle], verboseHelp: true, hide: true);
+        ..addBundles([_visibilityBundle], hide: true);
       expect(forcedHiddenParser.options['visible-opt']!.hide, isTrue);
       expect(forcedHiddenParser.options['hidden-opt']!.hide, isTrue);
-      expect(forcedHiddenParser.options['verbose-opt']!.hide, isTrue);
       expect(forcedHiddenParser.options['sub-hidden-opt']!.hide, isTrue);
     });
 
@@ -879,8 +975,7 @@ void main() {
     });
 
     test('titles are added once across diamond sub-bundles', () {
-      final parser = ArgParser()
-        ..registerBundles(const [_BuildBundle(), _ServeBundle()]);
+      final parser = ArgParser()..addBundles([_buildBundle, _serveBundle]);
       expect('Network options:'.allMatches(parser.usage), hasLength(1));
     });
 
@@ -889,8 +984,8 @@ void main() {
       'contributes options',
       () {
         final parser = ArgParser()
-          ..registerBundle(const _TitledGroupingBundle())
-          ..registerBundle(const _TitledGroupingBundle());
+          ..addBundle(_titledGroupingBundle)
+          ..addBundle(_titledGroupingBundle);
         expect(parser.usage, isNot(contains('Grouping options:')));
         expect('Network options:'.allMatches(parser.usage), hasLength(1));
       },
@@ -901,64 +996,23 @@ void main() {
       'visible options',
       () {
         final parser = ArgParser()
-          ..registerBundle(const _TitledUntitledChildBundle())
-          ..registerBundle(const _TitledUntitledChildBundle());
+          ..addBundle(_titledUntitledChildBundle)
+          ..addBundle(_titledUntitledChildBundle);
         expect('Grouping options:'.allMatches(parser.usage), hasLength(1));
       },
     );
 
-    test(
-      'titled bundle omits header when all options are hidden or verbose-only',
-      () {
-        final hiddenOnly = ArgParser()
-          ..registerBundle(const _HiddenOnlyBundle());
-        expect(hiddenOnly.usage, isNot(contains('Hidden options:')));
+    test('titled bundle omits header when all options are hidden', () {
+      final hiddenOnly = ArgParser()..addBundle(_hiddenOnlyBundle);
+      expect(hiddenOnly.usage, isNot(contains('Hidden options:')));
 
-        final verboseHidden = ArgParser()
-          ..registerBundle(const _VerboseOnlyBundle());
-        expect(verboseHidden.usage, isNot(contains('Verbose options:')));
-
-        final verboseShown = ArgParser()
-          ..registerBundle(const _VerboseOnlyBundle(), verboseHelp: true);
-        expect('Verbose options:'.allMatches(verboseShown.usage), hasLength(1));
-
-        final forcedHidden = ArgParser()
-          ..registerBundle(const _NetworkBundle(), hide: true);
-        expect(forcedHidden.usage, isNot(contains('Network options:')));
-      },
-    );
-
-    test('ValueArgBundle registers options and parses into a typed value', () {
-      const bundle = _ServerValueBundle();
-      final parser = ArgParser()..registerBundle(bundle);
-
-      final defaultConfig = bundle.parse(parser.parse(['--port=8080']));
-      expect(defaultConfig.port, 8080);
-      expect(defaultConfig.defines, isEmpty);
-
-      final customConfig = bundle.parse(
-        parser.parse(['--port=9090', '-Denv=prod', '-Ddebug=false']),
-      );
-      expect(customConfig.port, 9090);
-      expect(customConfig.defines, {'env': 'prod', 'debug': 'false'});
-    });
-
-    test('ArgBundle.register evaluates args and subBundles once recursively',
-        () {
-      final leaf = _CountingLeafBundle();
-      final parent = _CountingParentBundle(leaf);
-      final parser = ArgParser()..registerBundle(parent);
-
-      expect(parent.argsCalls, 1);
-      expect(parent.subBundlesCalls, 1);
-      expect(leaf.argsCalls, 1);
-      expect(leaf.subBundlesCalls, 1);
-      expect('Counting parent:'.allMatches(parser.usage), hasLength(1));
+      final forcedHidden = ArgParser()..addBundle(_networkBundle, hide: true);
+      expect(forcedHidden.usage, isNot(contains('Network options:')));
     });
 
     test(
-      'Option.copyTo, imperative ArgParser clones, and FakeArgResults preserve '
-      'typed lookup',
+      'Option.copyTo and FakeArgResults preserve typed lookup while '
+      'imperative clones do not',
       () {
         final portOpt =
             Arg.integer('port', help: 'Port number').withDefault(8080);
@@ -979,9 +1033,9 @@ void main() {
         }
         expect(copiedParser.options['port']!.hide, isTrue);
         expect(copiedParser.options['port']!.arg, same(portOpt));
-        expect(portOpt.isRegisteredOnParser(copiedParser), isTrue);
-        expect(tagsOpt.isRegisteredOnParser(copiedParser), isTrue);
-        expect(triOpt.isRegisteredOnParser(copiedParser), isTrue);
+        expect(copiedParser.hasArg(portOpt), isTrue);
+        expect(copiedParser.hasArg(tagsOpt), isTrue);
+        expect(copiedParser.hasArg(triOpt), isTrue);
         expect(
           () => copiedParser.parse(['--port=invalid']),
           throwsA(isA<ArgParserException>()),
@@ -996,37 +1050,17 @@ void main() {
         expect(tagsOpt.value(copiedResults), ['ci']);
         expect(triOpt.value(copiedResults), isTrue);
 
-        // 2. Wholesale imperative clone fallback.
-        final imperativeClone = ArgParser();
-        for (final option in sourceParser.options.values) {
-          if (option.isFlag) {
-            imperativeClone.addFlag(
-              option.name,
-              help: option.help,
-              defaultsTo: option.defaultsTo as bool?,
-            );
-          } else if (option.isMultiple) {
-            imperativeClone.addMultiOption(
-              option.name,
-              help: option.help,
-              defaultsTo: option.defaultsTo as List<String>?,
-            );
-          } else {
-            imperativeClone.addOption(
-              option.name,
-              help: option.help,
-              defaultsTo: option.defaultsTo as String?,
-            );
-          }
-        }
-        expect(portOpt.isRegisteredOnParser(imperativeClone), isTrue);
-        expect(targetOpt.isRegisteredOnParser(imperativeClone), isTrue);
-        expect(tagsOpt.isRegisteredOnParser(imperativeClone), isTrue);
-        expect(triOpt.isRegisteredOnParser(imperativeClone), isTrue);
+        // 2. Imperative clones do not carry Arg identity (strict identity).
+        final imperativeClone = ArgParser()
+          ..addOption(
+            'target',
+            help: 'Target file',
+            defaultsTo: 'lib/main.dart',
+          );
+        expect(imperativeClone.hasArg(targetOpt), isFalse);
         final cloneResults = imperativeClone.parse(['--target=lib/other.dart']);
-        expect(targetOpt.value(cloneResults), 'lib/other.dart');
-        expect(targetOpt.wasParsed(cloneResults), isTrue);
-        expect(triOpt.value(cloneResults), isNull);
+        expect(targetOpt.isRegistered(cloneResults), isFalse);
+        expect(() => targetOpt.value(cloneResults), throwsArgumentError);
 
         // 3. Custom FakeArgResults implementing ArgResults works cleanly.
         final fakeResults = _FakeArgResults({'target': 'lib/fake.dart'});
@@ -1046,13 +1080,39 @@ enum TestStrategy implements CliEnum {
   fastPath('fast-path', 'Go fast.'),
   safePath('safe-path', 'Go safely.');
 
-  const TestStrategy(this.cliName, this.helpText);
+  const TestStrategy(this.cliName, this.help);
 
   @override
   final String cliName;
 
   @override
-  final String helpText;
+  final String help;
+}
+
+enum TestNullableHelp implements CliEnum {
+  withHelp('with-help', 'Has help.'),
+  withoutHelp('without-help', null);
+
+  const TestNullableHelp(this.cliName, this.help);
+
+  @override
+  final String cliName;
+
+  @override
+  final String? help;
+}
+
+enum TestNoHelp implements CliEnum {
+  firstOption('first-option'),
+  secondOption('second-option');
+
+  const TestNoHelp(this.cliName);
+
+  @override
+  final String cliName;
+
+  @override
+  String? get help => null;
 }
 
 typedef _Config = ({bool verbose, int port, Map<String, String> defines});
@@ -1066,63 +1126,28 @@ final _defines = Arg.multi('define', abbr: 'D', help: 'Defines').convertEach(
   },
 );
 
-class _NetworkBundle extends ArgBundle {
-  const _NetworkBundle();
+final _networkBundle = ArgBundle(
+  title: 'Network options:',
+  args: [_port],
+);
 
-  @override
-  String get title => 'Network options:';
+final _buildBundle = ArgBundle(
+  args: [_defines],
+  subBundles: [_networkBundle],
+);
 
-  @override
-  List<Arg<Object?>> get args => [_port];
-}
+final _serveBundle = ArgBundle(
+  subBundles: [_networkBundle],
+);
 
-class _BuildBundle extends ArgBundle {
-  const _BuildBundle();
-
-  @override
-  List<Arg<Object?>> get args => [_defines];
-
-  @override
-  List<ArgBundle> get subBundles => const [_NetworkBundle()];
-}
-
-class _ServeBundle extends ArgBundle {
-  const _ServeBundle();
-
-  @override
-  List<ArgBundle> get subBundles => const [_NetworkBundle()];
-}
-
-class _TitledGroupingBundle extends ArgBundle {
-  const _TitledGroupingBundle();
-
-  @override
-  String get title => 'Grouping options:';
-
-  @override
-  List<ArgBundle> get subBundles => const [_NetworkBundle()];
-}
-
-class _ServerValueBundle
-    extends ValueArgBundle<({int port, Map<String, String> defines})> {
-  const _ServerValueBundle();
-
-  @override
-  List<Arg<Object?>> get args => [_defines];
-
-  @override
-  List<ArgBundle> get subBundles => const [_NetworkBundle()];
-
-  @override
-  ({int port, Map<String, String> defines}) parse(ArgResults results) => (
-        port: _port.value(results),
-        defines: Map.fromEntries(_defines.value(results)),
-      );
-}
+final _titledGroupingBundle = ArgBundle(
+  title: 'Grouping options:',
+  subBundles: [_networkBundle],
+);
 
 class _BuildCommand extends Command<_Config> {
   _BuildCommand() {
-    argParser.registerBundle(const _BuildBundle());
+    argParser.addBundle(_buildBundle);
   }
 
   @override
@@ -1139,131 +1164,29 @@ class _BuildCommand extends Command<_Config> {
       );
 }
 
-class _VisibilityBundle extends ArgBundle {
-  const _VisibilityBundle();
+final _visibleOpt = Arg.flag('visible-opt', help: 'Visible option');
+final _hiddenOpt = Arg.flag('hidden-opt', help: 'Hidden option', hide: true);
+final _subHiddenOpt =
+    Arg.flag('sub-hidden-opt', help: 'Sub-bundle hidden option', hide: true);
 
-  static final visibleOpt = Arg.flag(
-    'visible-opt',
-    help: 'Visible option',
-  );
-  static final hiddenOpt = Arg.flag(
-    'hidden-opt',
-    help: 'Hidden option',
-    hide: true,
-  );
-  static final verboseOpt = Arg.flag(
-    'verbose-opt',
-    help: 'Verbose-only option',
-    verboseOnly: true,
-  );
+final _visibilityBundle = ArgBundle(
+  args: [_visibleOpt, _hiddenOpt],
+  subBundles: [
+    ArgBundle(args: [_subHiddenOpt])
+  ],
+);
 
-  @override
-  List<Arg<Object?>> get args => [
-        visibleOpt,
-        hiddenOpt,
-        verboseOpt,
-      ];
+final _titledUntitledChildBundle = ArgBundle(
+  title: 'Grouping options:',
+  subBundles: [
+    ArgBundle(args: [_port])
+  ],
+);
 
-  @override
-  List<ArgBundle> get subBundles => const [_SubVisibilityBundle()];
-}
-
-class _SubVisibilityBundle extends ArgBundle {
-  const _SubVisibilityBundle();
-
-  static final subHiddenOpt = Arg.flag(
-    'sub-hidden-opt',
-    help: 'Sub-bundle hidden option',
-    hide: true,
-  );
-
-  @override
-  List<Arg<Object?>> get args => [subHiddenOpt];
-}
-
-class _TitledUntitledChildBundle extends ArgBundle {
-  const _TitledUntitledChildBundle();
-
-  @override
-  String get title => 'Grouping options:';
-
-  @override
-  List<ArgBundle> get subBundles => const [_UntitledPortBundle()];
-}
-
-class _UntitledPortBundle extends ArgBundle {
-  const _UntitledPortBundle();
-
-  @override
-  List<Arg<Object?>> get args => [_port];
-}
-
-class _HiddenOnlyBundle extends ArgBundle {
-  const _HiddenOnlyBundle();
-
-  static final _hidden = Arg.flag('hidden-only', help: 'Hidden', hide: true);
-
-  @override
-  String get title => 'Hidden options:';
-
-  @override
-  List<Arg<Object?>> get args => [_hidden];
-}
-
-class _VerboseOnlyBundle extends ArgBundle {
-  const _VerboseOnlyBundle();
-
-  static final _verboseOnly =
-      Arg.flag('verbose-only', help: 'Verbose', verboseOnly: true);
-
-  @override
-  String get title => 'Verbose options:';
-
-  @override
-  List<Arg<Object?>> get args => [_verboseOnly];
-}
-
-class _CountingLeafBundle extends ArgBundle {
-  int argsCalls = 0;
-  int subBundlesCalls = 0;
-
-  static final _opt = Arg.flag('counted', help: 'Counted option');
-
-  @override
-  List<Arg<Object?>> get args {
-    argsCalls++;
-    return [_opt];
-  }
-
-  @override
-  List<ArgBundle> get subBundles {
-    subBundlesCalls++;
-    return const [];
-  }
-}
-
-class _CountingParentBundle extends ArgBundle {
-  _CountingParentBundle(this._leaf);
-
-  final _CountingLeafBundle _leaf;
-  int argsCalls = 0;
-  int subBundlesCalls = 0;
-
-  @override
-  String get title => 'Counting parent:';
-
-  @override
-  List<Arg<Object?>> get args {
-    argsCalls++;
-    return const [];
-  }
-
-  @override
-  List<ArgBundle> get subBundles {
-    subBundlesCalls++;
-    return [_leaf];
-  }
-}
+final _hiddenOnlyBundle = ArgBundle(
+  title: 'Hidden options:',
+  args: [Arg.flag('hidden-only', help: 'Hidden', hide: true)],
+);
 
 class _FakeArgResults implements ArgResults {
   _FakeArgResults(this._values);

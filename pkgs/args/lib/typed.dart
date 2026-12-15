@@ -15,7 +15,7 @@
 library;
 
 export 'src/typed/arg.dart' show Arg, FlagArg, MultiArg, SingleArg;
-export 'src/typed/arg_bundle.dart' show ArgBundle, ValueArgBundle;
+export 'src/typed/arg_bundle.dart' show ArgBundle;
 export 'src/typed/cli_enum.dart' show CliEnum;
 export 'src/typed/typed_extensions.dart'
     show TypedArgParserExtension, TypedOptionExtension;

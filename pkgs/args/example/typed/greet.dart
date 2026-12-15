@@ -12,19 +12,19 @@ import 'package:args/args.dart';
 import 'package:args/typed.dart';
 
 /// A [CliEnum]: `allowed` and `allowedHelp` are derived from [cliName] and
-/// [helpText].
+/// [help].
 enum Style implements CliEnum {
   plain('plain', 'No decoration.'),
   shout('shout', 'UPPERCASE, with enthusiasm.'),
   boxed('boxed', 'Draw an ASCII box around each line.');
 
-  const Style(this.cliName, this.helpText);
+  const Style(this.cliName, this.help);
 
   @override
   final String cliName;
 
   @override
-  final String helpText;
+  final String help;
 }
 
 /// A plain enum, mapped to CLI names with `nameMapper`.

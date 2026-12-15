@@ -17,7 +17,6 @@ dart run greet.dart                           # missing mandatory option
 
 ```sh
 dart run build_tool.dart help build
-dart run build_tool.dart -v help build        # also shows verboseOnly options
 dart run build_tool.dart build -m debug -j 8 -DFOO=1 -DBAR=2
 dart run build_tool.dart build --timeout=abc
 dart run build_tool.dart build -DFOO          # convertEach rejects it

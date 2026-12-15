@@ -2,9 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-/// A `CommandRunner` CLI exercising [ArgBundle], [ValueArgBundle], diamond
-/// bundle registration, `verboseOnly` options, global vs. command results,
-/// and `valueOrDefault`.
+/// A `CommandRunner` CLI exercising concrete [ArgBundle] composition, diamond
+/// bundle registration, global vs. command results, and `valueOrDefault`.
 library;
 
 import 'dart:io';
@@ -19,7 +18,7 @@ final verboseFlag = Arg.flag(
   'verbose',
   abbr: 'v',
   negatable: false,
-  help: 'Verbose logging. Combine with --help to show advanced options.',
+  help: 'Enable verbose logging.',
 );
 
 final targetOption = Arg.string(
@@ -47,17 +46,8 @@ final timeoutOption = Arg.integer(
   valueHelp: 'SECONDS',
   help: 'Build timeout.',
 )
-    .convert(
-      (seconds) => Duration(seconds: seconds),
-      format: (duration) => '${duration.inSeconds}',
-    )
-    .withDefault(const Duration(seconds: 60));
-
-final traceSchedulerFlag = Arg.flag(
-  'trace-scheduler',
-  verboseOnly: true,
-  help: 'Log scheduling decisions (advanced).',
-);
+    .convert((seconds) => Duration(seconds: seconds))
+    .withDefault(const Duration(seconds: 60), defaultHelp: '60');
 
 final dartDefinesOption = Arg.multi(
   'dart-define',
@@ -80,64 +70,40 @@ final deviceOption = Arg.string(
 
 // --- Bundles -----------------------------------------------------------------
 
-class TargetBundle extends ArgBundle {
-  const TargetBundle();
+final targetBundle = ArgBundle(
+  title: 'Target options:',
+  args: [targetOption, modeOption],
+);
 
-  @override
-  String get title => 'Target options:';
+final buildBundle = ArgBundle(
+  title: 'Build options:',
+  args: [jobsOption, timeoutOption, dartDefinesOption],
+  subBundles: [targetBundle],
+);
 
-  @override
-  List<Arg<Object?>> get args => [targetOption, modeOption];
-}
+/// Shares [targetBundle] with [buildBundle] (a diamond when both are added to
+/// the same parser).
+final runBundle = ArgBundle(
+  title: 'Run options:',
+  args: [deviceOption],
+  subBundles: [targetBundle],
+);
 
 typedef BuildConfig = ({
   String target,
   BuildMode mode,
   int? jobs,
   Duration timeout,
-  bool traceScheduler,
   List<MapEntry<String, String>> dartDefines,
 });
 
-/// Registers build options and parses them into a typed [BuildConfig].
-class BuildConfigBundle extends ValueArgBundle<BuildConfig> {
-  const BuildConfigBundle();
-
-  @override
-  String get title => 'Build options:';
-
-  @override
-  List<Arg<Object?>> get args =>
-      [jobsOption, timeoutOption, traceSchedulerFlag, dartDefinesOption];
-
-  @override
-  List<ArgBundle> get subBundles => const [TargetBundle()];
-
-  @override
-  BuildConfig parse(ArgResults results) => (
-        target: targetOption.value(results),
-        mode: modeOption.value(results),
-        jobs: jobsOption.value(results),
-        timeout: timeoutOption.value(results),
-        traceScheduler: traceSchedulerFlag.value(results),
-        dartDefines: dartDefinesOption.value(results),
-      );
-}
-
-/// Shares [TargetBundle] with [BuildConfigBundle] (a diamond when both are
-/// registered on the same parser).
-class RunBundle extends ArgBundle {
-  const RunBundle();
-
-  @override
-  String get title => 'Run options:';
-
-  @override
-  List<Arg<Object?>> get args => [deviceOption];
-
-  @override
-  List<ArgBundle> get subBundles => const [TargetBundle()];
-}
+BuildConfig parseBuildConfig(ArgResults results) => (
+      target: targetOption.value(results),
+      mode: modeOption.value(results),
+      jobs: jobsOption.value(results),
+      timeout: timeoutOption.value(results),
+      dartDefines: dartDefinesOption.value(results),
+    );
 
 // --- Commands ----------------------------------------------------------------
 
@@ -154,11 +120,9 @@ abstract class ToolCommand extends Command<void> {
 }
 
 class BuildCommand extends ToolCommand {
-  BuildCommand({required bool verboseHelp}) {
-    argParser.registerBundle(_config, verboseHelp: verboseHelp);
+  BuildCommand() {
+    argParser.addBundle(buildBundle);
   }
-
-  static const _config = BuildConfigBundle();
 
   @override
   String get name => 'build';
@@ -168,23 +132,21 @@ class BuildCommand extends ToolCommand {
 
   @override
   void run() {
-    final config = _config.parse(argResults!);
+    final config = parseBuildConfig(argResults!);
     log('jobs: $jobs');
     print('Building ${config.target} (${config.mode.name}), '
         'jobs=${config.jobs ?? 'auto'}, timeout=${config.timeout.inSeconds}s, '
-        'defines=${[for (final d in config.dartDefines) '${d.key}=${d.value}']}'
-        '${config.traceScheduler ? ', trace-scheduler' : ''}');
+        'defines=${[
+      for (final d in config.dartDefines) '${d.key}=${d.value}'
+    ]}');
   }
 }
 
 class RunCommand extends ToolCommand {
-  RunCommand({required bool verboseHelp}) {
-    // Both bundles include TargetBundle: duplicate Arg registrations are
+  RunCommand() {
+    // Both bundles include targetBundle: duplicate Arg registrations are
     // idempotent and the "Target options:" separator is emitted once.
-    argParser.registerBundles(
-      const [BuildConfigBundle(), RunBundle()],
-      verboseHelp: verboseHelp,
-    );
+    argParser.addBundles([buildBundle, runBundle]);
   }
 
   @override
@@ -195,7 +157,7 @@ class RunCommand extends ToolCommand {
 
   @override
   void run() {
-    final config = const BuildConfigBundle().parse(argResults!);
+    final config = parseBuildConfig(argResults!);
     final device = deviceOption.value(argResults!) ?? 'first available device';
     log('jobs: $jobs');
     print('Running ${config.target} (${config.mode.name}) on $device');
@@ -218,12 +180,10 @@ class CleanCommand extends ToolCommand {
 }
 
 Future<void> main(List<String> args) async {
-  final verboseHelp = args.contains('-v') || args.contains('--verbose');
-
   final runner = CommandRunner<void>('build_tool', 'A pretend build tool.')
     ..argParser.addArg(verboseFlag)
-    ..addCommand(BuildCommand(verboseHelp: verboseHelp))
-    ..addCommand(RunCommand(verboseHelp: verboseHelp))
+    ..addCommand(BuildCommand())
+    ..addCommand(RunCommand())
     ..addCommand(CleanCommand());
 
   try {

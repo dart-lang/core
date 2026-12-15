@@ -18,8 +18,7 @@
   instead of being left in `rest` (Fixes #43).
 * Add `package:args/typed.dart` with declarative, type-safe option specs
   (`Arg` with static factories and compile-time-checked fluent chaining,
-  `ArgBundle`, `ValueArgBundle`, `CliEnum`) and extensions on `ArgParser` and
-  `Option`.
+  `ArgBundle`, `CliEnum`) and extensions on `ArgParser` and `Option`.
 
 ## 2.7.0
 
