@@ -80,6 +80,29 @@ extension ListExtensions<E> on List<E> {
         end,
       );
 
+  /// Returns the index of an element with the [key] in this sorted list.
+  ///
+  /// Like [binarySearchByCompare], but takes the key to search for instead of
+  /// an element with that key.
+  ///
+  /// Uses binary search to find the location of [key].
+  /// This takes on the order of `log(n)` comparisons.
+  /// The list *must* be sorted according to [compare] on the [keyOf] of
+  /// elements, otherwise the result is unspecified.
+  ///
+  /// Returns -1 if no element in this list has the [key].
+  ///
+  /// If [start] and [end] are supplied, only the list range from [start] to
+  /// [end] is searched, and only that range needs to be sorted.
+  int binarySearchByKey<K>(
+    K key,
+    K Function(E element) keyOf,
+    int Function(K, K) compare, [
+    int start = 0,
+    int? end,
+  ]) =>
+      algorithms.binarySearchByKey<E, K>(this, keyOf, compare, key, start, end);
+
   /// Returns the index where [element] should be in this sorted list.
   ///
   /// Uses binary search to find the location of [element].
@@ -149,6 +172,32 @@ extension ListExtensions<E> on List<E> {
         start,
         end,
       );
+
+  /// Returns the index where an element with the [key] should be in this sorted
+  /// list.
+  ///
+  /// Like [lowerBoundByCompare], but takes the key to search for instead of an
+  /// element with that key.
+  ///
+  /// Uses binary search to find the location of [key].
+  /// This takes on the order of `log(n)` comparisons.
+  /// The list *must* be sorted according to [compare] of
+  /// the [keyOf] of the elements, otherwise the result is unspecified.
+  ///
+  /// Returns the index of the first element whose key does not compare less
+  /// than [key]. This may be the [length] of the list if the keys of all
+  /// elements compare less than [key].
+  ///
+  /// If [start] and [end] are supplied, only that range is searched,
+  /// and only that range need to be sorted.
+  int lowerBoundByKey<K>(
+    K key,
+    K Function(E) keyOf,
+    int Function(K, K) compare, [
+    int start = 0,
+    int? end,
+  ]) =>
+      algorithms.lowerBoundByKey<E, K>(this, keyOf, compare, key, start, end);
 
   /// Takes an action for each element.
   ///
