@@ -27,6 +27,25 @@ int binarySearch<E>(
   return binarySearchBy<E, E>(sortedList, identity, compare, value);
 }
 
+/// Returns a position of the [value] in [sortedList], if it is there.
+///
+/// If the list isn't sorted according to the [compare] function on the [keyOf]
+/// property of the elements, the result is unpredictable.
+///
+/// Returns -1 if [value] is not in the list by default.
+///
+/// If [start] and [end] are supplied, only that range is searched,
+/// and only that range need to be sorted.
+int binarySearchBy<E, K>(
+  List<E> sortedList,
+  K Function(E element) keyOf,
+  int Function(K, K) compare,
+  E value, [
+  int start = 0,
+  int? end,
+]) =>
+    binarySearchByKey(sortedList, keyOf, compare, keyOf(value), start, end);
+
 /// Returns a position of an element with the [key] in [sortedList], if there is
 /// one.
 ///
@@ -37,7 +56,7 @@ int binarySearch<E>(
 ///
 /// If [start] and [end] are supplied, only that range is searched,
 /// and only that range need to be sorted.
-int binarySearchBy<E, K>(
+int binarySearchByKey<E, K>(
   List<E> sortedList,
   K Function(E element) keyOf,
   int Function(K, K) compare,
@@ -80,6 +99,30 @@ int lowerBound<E>(List<E> sortedList, E value, {int Function(E, E)? compare}) {
   return lowerBoundBy<E, E>(sortedList, identity, compare, value);
 }
 
+/// Returns the first position in [sortedList] that is not before [value].
+///
+/// Uses binary search to find the location of [value].
+/// This takes on the order of `log(n)` comparisons.
+/// Elements are compared using the [compare] function of the [keyOf] property
+/// of the elements.
+/// If the list isn't sorted according to this order, the result is
+/// unpredictable.
+///
+/// Returns the length of [sortedList] if all the items in [sortedList] are
+/// before [value].
+///
+/// If [start] and [end] are supplied, only that range is searched,
+/// and only that range need to be sorted.
+int lowerBoundBy<E, K>(
+  List<E> sortedList,
+  K Function(E element) keyOf,
+  int Function(K, K) compare,
+  E value, [
+  int start = 0,
+  int? end,
+]) =>
+    lowerBoundByKey(sortedList, keyOf, compare, keyOf(value), start, end);
+
 /// Returns the first position in [sortedList] whose element is not before
 /// [key].
 ///
@@ -95,7 +138,7 @@ int lowerBound<E>(List<E> sortedList, E value, {int Function(E, E)? compare}) {
 ///
 /// If [start] and [end] are supplied, only that range is searched,
 /// and only that range need to be sorted.
-int lowerBoundBy<E, K>(
+int lowerBoundByKey<E, K>(
   List<E> sortedList,
   K Function(E element) keyOf,
   int Function(K, K) compare,

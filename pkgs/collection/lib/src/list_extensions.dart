@@ -49,7 +49,7 @@ extension ListExtensions<E> on List<E> {
         this,
         keyOf,
         compare,
-        keyOf(element),
+        element,
         start,
         end,
       );
@@ -75,7 +75,7 @@ extension ListExtensions<E> on List<E> {
         this,
         keyOf,
         (a, b) => a.compareTo(b),
-        keyOf(element),
+        element,
         start,
         end,
       );
@@ -101,7 +101,7 @@ extension ListExtensions<E> on List<E> {
     int start = 0,
     int? end,
   ]) =>
-      algorithms.binarySearchBy<E, K>(this, keyOf, compare, key, start, end);
+      algorithms.binarySearchByKey<E, K>(this, keyOf, compare, key, start, end);
 
   /// Returns the index where [element] should be in this sorted list.
   ///
@@ -140,14 +140,7 @@ extension ListExtensions<E> on List<E> {
     int start = 0,
     int? end,
   ]) =>
-      algorithms.lowerBoundBy(
-        this,
-        keyOf,
-        compare,
-        keyOf(element),
-        start,
-        end,
-      );
+      algorithms.lowerBoundBy(this, keyOf, compare, element, start, end);
 
   /// Returns the index where [element] should be in this sorted list.
   ///
@@ -175,7 +168,7 @@ extension ListExtensions<E> on List<E> {
         this,
         keyOf,
         compareComparable,
-        keyOf(element),
+        element,
         start,
         end,
       );
@@ -204,7 +197,7 @@ extension ListExtensions<E> on List<E> {
     int start = 0,
     int? end,
   ]) =>
-      algorithms.lowerBoundBy<E, K>(this, keyOf, compare, key, start, end);
+      algorithms.lowerBoundByKey<E, K>(this, keyOf, compare, key, start, end);
 
   /// Takes an action for each element.
   ///
