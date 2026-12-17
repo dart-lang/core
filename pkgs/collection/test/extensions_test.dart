@@ -1912,6 +1912,29 @@ void main() {
           expect([6, 5, 4, 2, 1].lowerBound(3, cmpIntInverse), 3);
         });
       });
+      group('.binarySearchByKey', () {
+        const words = ['a', 'bb', 'ccc', 'ccc', 'eeeee'];
+        test('empty', () {
+          expect(<String>[].binarySearchByKey(1, length, compareInt), -1);
+        });
+        test('finds an element with the key', () {
+          expect(words.binarySearchByKey(1, length, compareInt), 0);
+          expect(words.binarySearchByKey(2, length, compareInt), 1);
+          expect(words.binarySearchByKey(3, length, compareInt), anyOf(2, 3));
+          expect(words.binarySearchByKey(5, length, compareInt), 4);
+        });
+        test('returns -1 if no element has the key', () {
+          expect(words.binarySearchByKey(0, length, compareInt), -1);
+          expect(words.binarySearchByKey(4, length, compareInt), -1);
+          expect(words.binarySearchByKey(6, length, compareInt), -1);
+        });
+        test('searches only the range', () {
+          expect(words.binarySearchByKey(1, length, compareInt, 1), -1);
+          expect(words.binarySearchByKey(5, length, compareInt, 1, 4), -1);
+          expect(words.binarySearchByKey(2, length, compareInt, 1, 2), 1);
+        });
+      });
+
       group('.lowerBoundByCompare', () {
         test('empty', () {
           expect(<int>[].lowerBoundByCompare(1, toString, cmpParse), 0);
@@ -1944,6 +1967,23 @@ void main() {
           );
         });
       });
+      group('.lowerBoundByKey', () {
+        const words = ['a', 'bb', 'ccc', 'ccc', 'eeeee'];
+        test('empty', () {
+          expect(<String>[].lowerBoundByKey(1, length, compareInt), 0);
+        });
+        test('finds the first element not before the key', () {
+          expect(words.lowerBoundByKey(0, length, compareInt), 0);
+          expect(words.lowerBoundByKey(3, length, compareInt), 2);
+          expect(words.lowerBoundByKey(4, length, compareInt), 4);
+          expect(words.lowerBoundByKey(6, length, compareInt), 5);
+        });
+        test('searches only the range', () {
+          expect(words.lowerBoundByKey(1, length, compareInt, 1), 1);
+          expect(words.lowerBoundByKey(5, length, compareInt, 1, 3), 3);
+        });
+      });
+
       group('.lowerBoundBy', () {
         test('empty', () {
           expect(<int>[].lowerBoundBy(1, toString), 0);
@@ -2854,3 +2894,7 @@ final class _ValueKey {
   @override
   int get hashCode => value.hashCode;
 }
+
+int length(String value) => value.length;
+
+int compareInt(int a, int b) => a.compareTo(b);

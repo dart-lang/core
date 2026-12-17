@@ -14,6 +14,8 @@
   iterator to avoid extra lookups.
 - Add `PriorityQueue.of` constructor and optimize adding many elements.
 - Add `descending` argument to `sortedBy`.
+- Add `binarySearchByKey` and `lowerBoundByKey` extension methods to `List` for
+  searching by a key instead of an element.
 - Add `cacheKeys` argument to `sortedBy` and `sortedByCompare` to evaluate
   keys once per element before sorting.
 - Add `sortByCachedKeys` and `sortByCompareCachedKeys` extension methods to
