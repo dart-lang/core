@@ -16,6 +16,8 @@
 * Allow dots in option names, such as `--http1.1`. An argument like `--a.b`
   is now parsed as an option, and is an error if there is no such option,
   instead of being left in `rest` (Fixes #43).
+* Return a new list of default values for a multi-option each time, so that
+  modifying it doesn't change the default for later parses.
 
 ## 2.7.0
 
