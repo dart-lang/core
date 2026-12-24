@@ -90,6 +90,21 @@ void main() {
       expect(args.command!.name, equals('install'));
     });
 
+    test('parses options with newlines in the value after the command', () {
+      var parser = ArgParser()..addOption('mode', abbr: 'm');
+      parser.addCommand('commit').addOption('message', abbr: 'M');
+
+      var args = parser.parse(['commit', '--message=a\nb', '--mode=c\nd']);
+      expect(args['mode'], equals('c\nd'));
+      expect(args.command!['message'], equals('a\nb'));
+      expect(args.command!.rest, isEmpty);
+
+      args = parser.parse(['commit', '-Ma\nb', '-mc\nd']);
+      expect(args['mode'], equals('c\nd'));
+      expect(args.command!['message'], equals('a\nb'));
+      expect(args.command!.rest, isEmpty);
+    });
+
     test('parses a parent negated option before the command', () {
       var parser = ArgParser()
         ..addFlag('verbose', defaultsTo: true)
