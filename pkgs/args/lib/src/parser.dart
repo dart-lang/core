@@ -8,6 +8,13 @@ import 'arg_parser.dart';
 import 'arg_parser_exception.dart';
 import 'arg_results.dart';
 import 'option.dart';
+import 'utils.dart';
+
+/// The largest edit distance at which a defined option or allowed value is
+/// suggested for an unknown one.
+///
+/// Matches the default of `CommandRunner.suggestionDistanceLimit`.
+const _suggestionDistanceLimit = 2;
 
 /// The actual argument parsing class.
 ///
@@ -298,7 +305,12 @@ class Parser {
     return _handleLongOption(name, value);
   }
 
-  bool _handleLongOption(String name, String? value) {
+  /// Handles the long option `--[name]`, with an optional attached [value].
+  ///
+  /// [innermost] is the parser that first saw the option, before walking up to
+  /// its parents. It is used to suggest similar option names.
+  bool _handleLongOption(String name, String? value, [Parser? innermost]) {
+    innermost ??= this;
     var option = _grammar.findByNameOrAlias(name);
     if (option != null) {
       _args.removeFirst();
@@ -320,9 +332,8 @@ class Parser {
       option = _grammar.findByNameOrAlias(positiveName);
       if (option == null) {
         // Walk up to the parent command if possible.
-        _validate(_parent != null, 'Could not find an option named "--$name".',
-            '--$name');
-        return _parent!._handleLongOption(name, value);
+        if (_parent == null) _unknownLongOption(name, innermost);
+        return _parent._handleLongOption(name, value, innermost);
       }
 
       _args.removeFirst();
@@ -334,12 +345,32 @@ class Parser {
       _setFlag(_results, option, false);
     } else {
       // Walk up to the parent command if possible.
-      _validate(_parent != null, 'Could not find an option named "--$name".',
-          '--$name');
-      return _parent!._handleLongOption(name, value);
+      if (_parent == null) _unknownLongOption(name, innermost);
+      return _parent._handleLongOption(name, value, innermost);
     }
 
     return true;
+  }
+
+  /// Throws an [ArgParserException] for the unknown option `--[name]`,
+  /// suggesting similar options defined by [innermost] or its parents.
+  Never _unknownLongOption(String name, Parser innermost) {
+    var candidates = <String>[];
+    for (Parser? parser = innermost; parser != null; parser = parser._parent) {
+      for (var option in parser._grammar.options.values) {
+        if (option.hide) continue;
+        var names = [option.name, ...option.aliases];
+        candidates.addAll(names);
+        if (option.isFlag && option.negatable!) {
+          candidates.addAll(names.map((name) => 'no-$name'));
+        }
+      }
+    }
+    var suggestion = _similarText(name, candidates, prefix: '--');
+    throw ArgParserException(
+        'Could not find an option named "--$name".$suggestion',
+        null,
+        '--$name');
   }
 
   /// Called during parsing to validate the arguments.
@@ -385,11 +416,44 @@ class Parser {
 
   /// Validates that [value] is allowed as a value of [option].
   void _validateAllowed(Option option, String value, String arg) {
-    if (option.allowed == null) return;
+    var allowed = option.allowed;
+    if (allowed == null || allowed.contains(value)) return;
 
-    _validate(option.allowed!.contains(value),
-        '"$value" is not an allowed value for option "$arg".', arg);
+    var suggestion = _similarText(value, allowed);
+    _validate(false,
+        '"$value" is not an allowed value for option "$arg".$suggestion', arg);
   }
+}
+
+/// Returns a sentence suggesting the [candidates] that are within
+/// [_suggestionDistanceLimit] edits of [input], closest first, or an empty
+/// string if there are none.
+///
+/// A candidate is not suggested if it would replace all of [input], such as
+/// `b` for `a`, because that is not a typo.
+///
+/// Each suggestion is quoted and starts with [prefix].
+String _similarText(String input, Iterable<String> candidates,
+    {String prefix = ''}) {
+  var distances = <String, int>{};
+  for (var candidate in candidates) {
+    var distance = editDistance(input, candidate);
+    if (distance <= _suggestionDistanceLimit && distance < input.length) {
+      distances[candidate] = distance;
+    }
+  }
+  if (distances.isEmpty) return '';
+
+  // Sort by distance, keeping the definition order for equal distances.
+  var similar = distances.keys.toList();
+  var order = {for (var i = 0; i < similar.length; i++) similar[i]: i};
+  similar.sort((a, b) {
+    var byDistance = distances[a]! - distances[b]!;
+    return byDistance != 0 ? byDistance : order[a]! - order[b]!;
+  });
+  var quoted = similar.map((name) => '"$prefix$name"');
+  if (similar.length == 1) return ' Did you mean ${quoted.single}?';
+  return ' Did you mean one of these: ${quoted.join(', ')}?';
 }
 
 bool _isLetterOrDigit(int codeUnit) =>
