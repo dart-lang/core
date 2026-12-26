@@ -1,5 +1,7 @@
-## 3.1.3-wip
+## 3.2.0-wip
 
+- Add `StringReplacer` (`Converter<String, String>` and `StringReplacer.replace`)
+  for simultaneous single-pass multi-string replacement.
 - Run `dart format` with the new style.
 - Fix the chunked `percent.decoder` repeating already consumed input when a
   chunk or slice contains no further `%`.
