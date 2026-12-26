@@ -242,7 +242,8 @@ class ArgParser {
   ///
   /// The [valueHelp] argument is used by [usage] as a name for the value this
   /// argument takes. For example, `valueHelp: "FOO"` will include
-  /// `--option=<FOO>` rather than just `--option` in the usage string.
+  /// `--option=<FOO>` in the usage string. Without [valueHelp], [usage] shows
+  /// `--option=<value,...>` if [splitCommas] is true and `--option` otherwise.
   ///
   /// The [allowed] argument is a list of valid values for this argument. If
   /// it's non-`null` and the user passes a value that's not included in the

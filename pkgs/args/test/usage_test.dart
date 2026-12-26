@@ -119,10 +119,10 @@ void main() {
           help: 'Can be anything', defaultsTo: ['whatevs']);
 
       validateUsage(parser, '''
-          --single      Can be anything
-                        (defaults to "whatevs")
-          --multiple    Can be anything
-                        (defaults to "whatevs")
+          --single                  Can be anything
+                                    (defaults to "whatevs")
+          --multiple=<value,...>    Can be anything
+                                    (defaults to "whatevs")
           ''');
     });
 
@@ -133,8 +133,8 @@ void main() {
           help: 'Can be anything', defaultsTo: ['some', 'stuff']);
 
       validateUsage(parser, '''
-          --any    Can be anything
-                   (defaults to "some", "stuff")
+          --any=<value,...>    Can be anything
+                               (defaults to "some", "stuff")
           ''');
     });
 
@@ -146,8 +146,21 @@ void main() {
           .addMultiOption('explicit', help: 'Explicit default', defaultsTo: []);
 
       validateUsage(parser, '''
-          --implicit    Implicit default
-          --explicit    Explicit default
+          --implicit=<value,...>    Implicit default
+          --explicit=<value,...>    Explicit default
+          ''');
+    });
+
+    test('only suggests comma-separated values when applicable', () {
+      var parser = ArgParser()
+        ..addMultiOption('platforms', help: 'Targets')
+        ..addMultiOption('path', help: 'Paths', splitCommas: false)
+        ..addMultiOption('output', help: 'Files', valueHelp: 'file');
+
+      validateUsage(parser, '''
+          --platforms=<value,...>    Targets
+          --path                     Paths
+          --output=<file>            Files
           ''');
     });
 
@@ -194,8 +207,8 @@ void main() {
           allowed: ['spades', 'clubs', 'hearts', 'diamonds']);
 
       validateUsage(parser, '''
-          --suit    Like in cards
-                    [spades, clubs (default), hearts, diamonds (default)]
+          --suit=<value,...>    Like in cards
+                                [spades, clubs (default), hearts, diamonds (default)]
           ''');
     });
 
@@ -269,7 +282,7 @@ void main() {
       });
 
       validateUsage(parser, '''
-          --suit                      Like in cards
+          --suit=<value,...>          Like in cards
 
                 [spades]              Swords of a soldier
                 [clubs] (default)     Weapons of war
