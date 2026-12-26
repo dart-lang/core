@@ -12,6 +12,8 @@
 - Avoid list allocation in `join()` and `absolute()` argument validation for
   improved performance.
 - **Potentially breaking** Mark `Context` and `Style` as `final` classes.
+- Fix `extension` returning an empty string when `level` reaches the leading
+  dot of a file name like `.notes.txt`.
 
 ## 1.9.1
 
