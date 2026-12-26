@@ -966,7 +966,7 @@ void main() {
         transaction.reject();
         expect(await queue.next, 0);
         expect(await queue.hasNext, isFalse);
-      }, skip: 'https://github.com/dart-lang/async/issues/229');
+      });
     });
 
     group('when committed', () {
