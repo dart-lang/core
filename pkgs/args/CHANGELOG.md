@@ -16,6 +16,10 @@
 * Allow dots in option names, such as `--http1.1`. An argument like `--a.b`
   is now parsed as an option, and is an error if there is no such option,
   instead of being left in `rest` (Fixes #43).
+* Allow newlines in option values written as `--message=value` or `-mvalue`,
+  instead of leaving the whole argument in `rest`. An unknown option, or a flag
+  given a value, is now an error when that value contains a newline, as it
+  already is without one.
 
 ## 2.7.0
 

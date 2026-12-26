@@ -197,9 +197,9 @@ class Parser {
   /// (like "-abc") or a single abbreviation with the value directly attached
   /// to it (like "-mrelease").
   bool _parseAbbreviation(Parser innermostCommand) {
-    // Hand coded regexp: r'^-([a-zA-Z0-9]+)(.*)$'
-    // Hyphen then at least one letter/digit then zero or more
-    // anything-but-newlines.
+    // Hand coded regexp: r'^-([a-zA-Z0-9]+)([^]*)$'
+    // Hyphen then at least one letter/digit then zero or more of any character,
+    // including newlines.
     if (_current.length < 2) return false;
     if (!_current.startsWith('-')) return false;
 
@@ -216,7 +216,6 @@ class Parser {
     // the rest is the value.
     var lettersAndDigits = _current.substring(1, index);
     var rest = _current.substring(index);
-    if (rest.contains('\n') || rest.contains('\r')) return false;
     return _handleAbbreviation(lettersAndDigits, rest, innermostCommand);
   }
 
@@ -279,9 +278,10 @@ class Parser {
   /// Tries to parse the current argument as a long-form named option, which
   /// may include a value like "--mode=release" or "--mode release".
   bool _parseLongOption() {
-    // Hand coded regexp: r'^--([a-zA-Z\-_0-9.]+)(=(.*))?$'
+    // Hand coded regexp: r'^--([a-zA-Z\-_0-9.]+)(=([^]*))?$'
     // Two hyphens then at least one letter/digit/hyphen/underscore/dot,
-    // optionally an equal sign followed by zero or more anything-but-newlines.
+    // optionally an equal sign followed by zero or more of any character,
+    // including newlines.
 
     if (!_current.startsWith('--')) return false;
 
@@ -292,9 +292,6 @@ class Parser {
       if (!_isLongOptionNameCharacter(name.codeUnitAt(i))) return false;
     }
     var value = index == -1 ? null : _current.substring(index + 1);
-    if (value != null && (value.contains('\n') || value.contains('\r'))) {
-      return false;
-    }
     return _handleLongOption(name, value);
   }
 
