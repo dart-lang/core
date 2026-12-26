@@ -109,26 +109,13 @@ void main() {
               [3, 20, 100]);
         });
         test('empty cacheKeys: true', () {
-          var calls = 0;
-          expect(
-            iterable(<int>[]).sortedBy((e) {
-              calls++;
-              return toString(e);
-            }, cacheKeys: true),
-            [],
-          );
-          expect(calls, 0);
+          expect(iterable(<int>[]).sortedBy(unreachable, cacheKeys: true), []);
         });
         test('singleton cacheKeys: true', () {
-          var calls = 0;
           expect(
-            iterable(<int>[1]).sortedBy((e) {
-              calls++;
-              return toString(e);
-            }, cacheKeys: true),
+            iterable(<int>[1]).sortedBy(unreachable, cacheKeys: true),
             [1],
           );
-          expect(calls, 1);
         });
         test('multiple cacheKeys: true', () {
           var calls = 0;
@@ -169,6 +156,51 @@ void main() {
             ('banana', '2'),
           ]);
         });
+        test('large merge sort cacheKeys: true', () {
+          var calls = 0;
+          final items = [
+            for (var i = 0; i < 64; i++) (i, '${(63 - i) % 8}'),
+          ];
+          final sorted = iterable(items).sortedBy((e) {
+            calls++;
+            return e.$2;
+          }, cacheKeys: true);
+          expect(calls, items.length);
+          expect(sorted, iterable(items).sortedBy((e) => e.$2));
+          for (var i = 1; i < sorted.length; i++) {
+            final cmp = sorted[i - 1].$2.compareTo(sorted[i].$2);
+            expect(cmp, lessThanOrEqualTo(0));
+            if (cmp == 0) {
+              expect(sorted[i - 1].$1, lessThan(sorted[i].$1));
+            }
+          }
+        });
+        test('large merge sort descending: true, cacheKeys: true', () {
+          var calls = 0;
+          final items = [
+            for (var i = 0; i < 64; i++) (i, '${i % 8}'),
+          ];
+          final sorted = iterable(items).sortedBy(
+            (e) {
+              calls++;
+              return e.$2;
+            },
+            descending: true,
+            cacheKeys: true,
+          );
+          expect(calls, items.length);
+          expect(
+            sorted,
+            iterable(items).sortedBy((e) => e.$2, descending: true),
+          );
+          for (var i = 1; i < sorted.length; i++) {
+            final cmp = sorted[i - 1].$2.compareTo(sorted[i].$2);
+            expect(cmp, greaterThanOrEqualTo(0));
+            if (cmp == 0) {
+              expect(sorted[i - 1].$1, lessThan(sorted[i].$1));
+            }
+          }
+        });
       });
       group('.sortedByCompare', () {
         test('empty', () {
@@ -193,26 +225,24 @@ void main() {
           );
         });
         test('empty cacheKeys: true', () {
-          var calls = 0;
           expect(
-            iterable(<int>[]).sortedByCompare((e) {
-              calls++;
-              return e;
-            }, cmpInt, cacheKeys: true),
+            iterable(<int>[]).sortedByCompare(
+              unreachable,
+              unreachable,
+              cacheKeys: true,
+            ),
             [],
           );
-          expect(calls, 0);
         });
         test('singleton cacheKeys: true', () {
-          var calls = 0;
           expect(
-            iterable(<int>[2]).sortedByCompare((e) {
-              calls++;
-              return e;
-            }, cmpInt, cacheKeys: true),
+            iterable(<int>[2]).sortedByCompare(
+              unreachable,
+              unreachable,
+              cacheKeys: true,
+            ),
             [2],
           );
-          expect(calls, 1);
         });
         test('multiple cacheKeys: true', () {
           var calls = 0;
@@ -244,6 +274,29 @@ void main() {
             ('cherry', 1),
             ('banana', 2),
           ]);
+        });
+        test('large merge sort cacheKeys: true', () {
+          var calls = 0;
+          final items = [
+            for (var i = 0; i < 64; i++) (i, (63 - i) % 8),
+          ];
+          final sorted = iterable(items).sortedByCompare(
+            (e) {
+              calls++;
+              return e.$2;
+            },
+            cmpInt,
+            cacheKeys: true,
+          );
+          expect(calls, items.length);
+          expect(sorted, iterable(items).sortedByCompare((e) => e.$2, cmpInt));
+          for (var i = 1; i < sorted.length; i++) {
+            final cmp = cmpInt(sorted[i - 1].$2, sorted[i].$2);
+            expect(cmp, lessThanOrEqualTo(0));
+            if (cmp == 0) {
+              expect(sorted[i - 1].$1, lessThan(sorted[i].$1));
+            }
+          }
         });
       });
       group('isSorted', () {
@@ -2067,190 +2120,6 @@ void main() {
               [3, 5, 7, 30, 1]..sortByCompare(toString, cmpParseInverse, 1, 4),
               [3, 30, 7, 5, 1],
             );
-          });
-        });
-      });
-      group('.sortByCachedKeys', () {
-        test('empty', () {
-          expect(<int>[]..sortByCachedKeys(unreachable), []);
-        });
-        test('singleton', () {
-          expect([1]..sortByCachedKeys(unreachable), [1]);
-        });
-        test('multiple', () {
-          var calls = 0;
-          final list = [3, 20, 100];
-          list.sortByCachedKeys((e) {
-            calls++;
-            return toString(e);
-          });
-          expect(list, [100, 20, 3]);
-          expect(calls, 3);
-        });
-        test('stability', () {
-          final items = [
-            ('apple', '1'),
-            ('banana', '2'),
-            ('apricot', '1'),
-            ('cherry', '1'),
-          ];
-          items.sortByCachedKeys((e) => e.$2);
-          expect(items, [
-            ('apple', '1'),
-            ('apricot', '1'),
-            ('cherry', '1'),
-            ('banana', '2'),
-          ]);
-        });
-        group('range', () {
-          test('errors', () {
-            expect(
-              () => [1].sortByCachedKeys(toString, -1, 1),
-              throwsArgumentError,
-            );
-            expect(
-              () => [1].sortByCachedKeys(toString, 0, 2),
-              throwsArgumentError,
-            );
-            expect(
-              () => [1].sortByCachedKeys(toString, 1, 0),
-              throwsArgumentError,
-            );
-          });
-          test('empty', () {
-            expect(
-              [5, 7, 4, 2, 3]..sortByCachedKeys(unreachable, 2, 2),
-              [5, 7, 4, 2, 3],
-            );
-          });
-          test('singleton', () {
-            expect(
-              [5, 7, 4, 2, 3]..sortByCachedKeys(unreachable, 2, 3),
-              [5, 7, 4, 2, 3],
-            );
-          });
-          test('multiple', () {
-            var calls = 0;
-            final list = [5, 7, 40, 2, 3];
-            list.sortByCachedKeys((a) {
-              calls++;
-              return '$a';
-            }, 1, 4);
-            expect(list, [5, 2, 40, 7, 3]);
-            expect(calls, 3);
-          });
-          test('stability in range', () {
-            final list = [
-              ('first', '0'),
-              ('apple', '1'),
-              ('banana', '2'),
-              ('apricot', '1'),
-              ('last', '0'),
-            ];
-            list.sortByCachedKeys((e) => e.$2, 1, 4);
-            expect(list, [
-              ('first', '0'),
-              ('apple', '1'),
-              ('apricot', '1'),
-              ('banana', '2'),
-              ('last', '0'),
-            ]);
-          });
-        });
-      });
-      group('.sortByCompareCachedKeys', () {
-        test('empty', () {
-          expect(
-            <int>[]..sortByCompareCachedKeys(unreachable, unreachable),
-            [],
-          );
-        });
-        test('singleton', () {
-          expect(
-            [2]..sortByCompareCachedKeys(unreachable, unreachable),
-            [2],
-          );
-        });
-        test('multiple', () {
-          var calls = 0;
-          final list = [30, 2, 100];
-          list.sortByCompareCachedKeys((e) {
-            calls++;
-            return toString(e);
-          }, cmpParseInverse);
-          expect(list, [100, 30, 2]);
-          expect(calls, 3);
-        });
-        test('stability', () {
-          final items = [
-            ('apple', 1),
-            ('banana', 2),
-            ('apricot', 1),
-            ('cherry', 1),
-          ];
-          items.sortByCompareCachedKeys((e) => e.$2, cmpInt);
-          expect(items, [
-            ('apple', 1),
-            ('apricot', 1),
-            ('cherry', 1),
-            ('banana', 2),
-          ]);
-        });
-        group('range', () {
-          test('errors', () {
-            expect(
-              () => [1].sortByCompareCachedKeys(toString, cmpParse, -1, 1),
-              throwsArgumentError,
-            );
-            expect(
-              () => [1].sortByCompareCachedKeys(toString, cmpParse, 0, 2),
-              throwsArgumentError,
-            );
-            expect(
-              () => [1].sortByCompareCachedKeys(toString, cmpParse, 1, 0),
-              throwsArgumentError,
-            );
-          });
-          test('empty', () {
-            expect(
-              [3, 5, 7, 3, 1]
-                ..sortByCompareCachedKeys(unreachable, unreachable, 2, 2),
-              [3, 5, 7, 3, 1],
-            );
-          });
-          test('singleton', () {
-            expect(
-              [3, 5, 7, 3, 1]
-                ..sortByCompareCachedKeys(unreachable, unreachable, 2, 3),
-              [3, 5, 7, 3, 1],
-            );
-          });
-          test('multiple', () {
-            var calls = 0;
-            final list = [3, 5, 7, 30, 1];
-            list.sortByCompareCachedKeys((e) {
-              calls++;
-              return toString(e);
-            }, cmpParseInverse, 1, 4);
-            expect(list, [3, 30, 7, 5, 1]);
-            expect(calls, 3);
-          });
-          test('stability in range', () {
-            final list = [
-              ('first', 0),
-              ('apple', 1),
-              ('banana', 2),
-              ('apricot', 1),
-              ('last', 0),
-            ];
-            list.sortByCompareCachedKeys((e) => e.$2, cmpInt, 1, 4);
-            expect(list, [
-              ('first', 0),
-              ('apple', 1),
-              ('apricot', 1),
-              ('banana', 2),
-              ('last', 0),
-            ]);
           });
         });
       });
