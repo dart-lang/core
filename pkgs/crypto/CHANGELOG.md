@@ -1,5 +1,9 @@
 ## 3.0.9-wip
 
+- Speed up `Hmac.convert` about 2x for short messages when one `Hmac` object
+  converts several messages, as in PBKDF2 or HKDF. The hash states after the
+  padded key are computed once instead of for every message.
+
 ## 3.0.8
 
 - Fix the sink returned by `Hmac.startChunkedConversion` not emitting a digest
