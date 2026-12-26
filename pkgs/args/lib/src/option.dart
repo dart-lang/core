@@ -156,7 +156,7 @@ class Option {
   /// list containing [defaultsTo] if set.
   dynamic valueOrDefault(Object? value) {
     if (value != null) return value;
-    if (isMultiple) return defaultsTo ?? <String>[];
+    if (isMultiple) return <String>[...?defaultsTo as List<String>?];
     return defaultsTo;
   }
 
