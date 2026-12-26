@@ -1085,7 +1085,11 @@ int _indexOf(String source, String pattern, int start, int end) {
   var rest = source.length - realEnd;
   if (rest <= (realEnd - start) * 2) {
     var index = 0;
-    while (start < realEnd && (index = source.indexOf(pattern, start)) >= 0) {
+    // The search cursor moves past rejected matches, but [start] stays the
+    // lower bound for the boundary checks, as in `_lastIndexOf`.
+    var searchStart = start;
+    while (searchStart <= realEnd &&
+        (index = source.indexOf(pattern, searchStart)) >= 0) {
       if (index > realEnd) return -1;
       if (isGraphemeClusterBoundary(source, start, end, index) &&
           isGraphemeClusterBoundary(
@@ -1096,7 +1100,7 @@ int _indexOf(String source, String pattern, int start, int end) {
           )) {
         return index;
       }
-      start = index + 1;
+      searchStart = index + 1;
     }
     return -1;
   }
