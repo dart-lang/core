@@ -12,10 +12,10 @@ abstract class _Sha64BitSink extends HashSink {
 
   @override
   Uint32List get digest {
-    var unordered = _digest.buffer.asUint32List();
     var ordered = Uint32List(digestBytes);
     for (var i = 0; i < digestBytes; i++) {
-      ordered[i] = unordered[i + (i.isEven ? 1 : -1)];
+      final word = _digest[i >> 1];
+      ordered[i] = i.isEven ? (word >>> 32) : (word & 0xffffffff);
     }
     return ordered;
   }
