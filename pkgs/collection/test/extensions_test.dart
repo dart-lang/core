@@ -2,6 +2,7 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import 'dart:collection';
 import 'dart:math' show Random, pow;
 
 import 'package:collection/collection.dart';
@@ -34,6 +35,27 @@ void main() {
     expect(() => slice.sortRange(0, 4, (a, b) => a.compareTo(b)),
         throwsRangeError);
     expect(values, [9, 8, 7, 6, 5, 4]);
+  });
+
+  test('sample(0) does not iterate the input', () {
+    final source = _ThrowingIterable<int>();
+
+    expect(source.sample(0), isEmpty);
+  });
+
+  test('sample(0) is independent of input length', () {
+    final source = [1, 2, 3, 4];
+
+    final result = (source as Iterable<int>).sample(0);
+
+    expect(result, isEmpty);
+    expect(source, [1, 2, 3, 4]);
+  });
+
+  test('sample rejects negative count before reading the iterable', () {
+    final source = _ThrowingIterable<int>();
+
+    expect(() => source.sample(-1), throwsRangeError);
   });
 
   group('Iterable', () {
@@ -2853,4 +2875,9 @@ final class _ValueKey {
 
   @override
   int get hashCode => value.hashCode;
+}
+
+class _ThrowingIterable<E> extends IterableBase<E> {
+  @override
+  Iterator<E> get iterator => throw StateError('unexpected iteration');
 }
