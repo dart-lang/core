@@ -16,6 +16,8 @@
 * Allow dots in option names, such as `--http1.1`. An argument like `--a.b`
   is now parsed as an option, and is an error if there is no such option,
   instead of being left in `rest` (Fixes #43).
+* Fix usage column formatting to calculate correct string lengths when there are
+  ANSI coloring/styling escape sequences present (Fixes #879).
 
 ## 2.7.0
 
