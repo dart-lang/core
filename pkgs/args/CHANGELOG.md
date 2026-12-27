@@ -16,6 +16,8 @@
 * Allow dots in option names, such as `--http1.1`. An argument like `--a.b`
   is now parsed as an option, and is an error if there is no such option,
   instead of being left in `rest` (Fixes #43).
+* Omit `[arguments]` from the default invocation of commands without
+  subcommands when `takesArguments` is false (Fixes #96).
 
 ## 2.7.0
 

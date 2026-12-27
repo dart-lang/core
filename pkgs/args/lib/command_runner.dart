@@ -302,8 +302,11 @@ abstract class Command<T> {
   /// will be grouped together, and displayed after commands without a category.
   String get category => '';
 
-  /// A single-line template for how to invoke this command (e.g. `"pub get
-  /// `package`"`).
+  /// A single-line template for how to invoke this command.
+  ///
+  /// For commands without subcommands, the default includes `[arguments]`
+  /// only if [takesArguments] is true. Override this getter to describe
+  /// specific positional arguments, such as `'my_tool create <name>'`.
   String get invocation {
     var parents = [name];
     for (var command = parent; command != null; command = command.parent) {
@@ -317,7 +320,7 @@ abstract class Command<T> {
     } else if (_subcommands.isNotEmpty) {
       return '$invocation <subcommand> [arguments]';
     } else {
-      return '$invocation [arguments]';
+      return takesArguments ? '$invocation [arguments]' : invocation;
     }
   }
 
