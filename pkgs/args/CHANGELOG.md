@@ -16,6 +16,10 @@
 * Allow dots in option names, such as `--http1.1`. An argument like `--a.b`
   is now parsed as an option, and is an error if there is no such option,
   instead of being left in `rest` (Fixes #43).
+* Suggest similar option names when a `--long` option is not found, and
+  similar values when a value is not in `allowed`. For example,
+  `Could not find an option named "--platfrom". Did you mean "--platform"?`
+  (Fixes #1068).
 
 ## 2.7.0
 
