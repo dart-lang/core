@@ -34,6 +34,40 @@ void main() {
     expect(() => context.extension(r'foo.bar.dart.js', -1), throwsRangeError);
   });
 
+  test('extension of a file name starting with a dot', () {
+    // A leading dot never counts as an extension, whatever the level.
+    expect(context.extension('.bashrc'), '');
+    expect(context.extension('.bashrc', 2), '');
+    expect(context.extension('~/.bashrc', 2), '');
+    expect(context.extension('~/.notes.txt'), '.txt');
+    expect(context.extension('~/.notes.txt', 2), '.txt');
+    expect(context.extension('.a.b'), '.b');
+    expect(context.extension('.a.b', 2), '.b');
+    expect(context.extension('.a.b', 3), '.b');
+    expect(context.extension('.a.b.c'), '.c');
+    expect(context.extension('.a.b.c', 2), '.b.c');
+    expect(context.extension('.a.b.c', 3), '.b.c');
+    expect(context.extension('.a.b.c', 10), '.b.c');
+    expect(context.extension('dir/.a.b.c', 3), '.b.c');
+    expect(context.extension('a.b.c', 2), '.b.c');
+    expect(context.extension('a.b.c', 3), '.b.c');
+  });
+
+  test('extension of a file name with consecutive or trailing dots', () {
+    expect(context.extension('a..b'), '.b');
+    expect(context.extension('a..b', 2), '..b');
+    expect(context.extension('a..b', 3), '..b');
+    expect(context.extension('a.'), '.');
+    expect(context.extension('a.', 2), '.');
+    expect(context.extension('a.b.'), '.');
+    expect(context.extension('a.b.', 2), '.b.');
+    expect(context.extension('a.b.', 3), '.b.');
+    expect(context.extension('a..'), '.');
+    expect(context.extension('a..', 2), '..');
+    expect(context.extension('.a.'), '.');
+    expect(context.extension('.a.', 2), '.');
+  });
+
   test('rootPrefix', () {
     expect(context.rootPrefix(''), '');
     expect(context.rootPrefix('a'), '');
