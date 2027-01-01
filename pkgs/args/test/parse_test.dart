@@ -580,6 +580,17 @@ void main() {
           var args = parser.parse(['']);
           expect(args['define'], equals(['0']));
         });
+
+        test('without sharing the list between parses', () {
+          var parser = ArgParser()
+            ..addMultiOption('define', defaultsTo: ['0'])
+            ..addMultiOption('other');
+          parser.parse([]).multiOption('define').add('1');
+          parser.parse([]).multiOption('other').add('1');
+          var args = parser.parse([]);
+          expect(args['define'], equals(['0']));
+          expect(args['other'], isEmpty);
+        });
       });
 
       test('are case-sensitive', () {
