@@ -6,6 +6,10 @@
   classes.
 - Add `value` getter to `Result`.
 - Add `FutureGroup.addCancelable()`.
+- Fix a "FutureGroup is closed" `StateError` when canceling a `StreamSplitter`
+  branch that was created after the source stream was done. This could also
+  surface as an uncaught error after `StreamQueueTransaction.reject()` or
+  `commit()`.
 
 ## 2.13.1
 

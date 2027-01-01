@@ -175,7 +175,9 @@ class StreamSplitter<T> {
   /// canceled, this is the only way that a controller is ever removed from
   /// [_controllers].
   void _onCancel(StreamController controller) {
-    _controllers.remove(controller);
+    // A branch created after [_stream] was done is never in [_controllers], and
+    // canceling it doesn't affect [_subscription].
+    if (!_controllers.remove(controller)) return;
     if (_controllers.isNotEmpty) return;
 
     if (_isClosed) {

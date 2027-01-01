@@ -269,6 +269,19 @@ void main() {
   });
 
   test(
+      'a branch added after the source stream is done can be canceled after '
+      'the splitter has been closed', () async {
+    var branch1 = splitter.split();
+    controller.close();
+    expect(await branch1.toList(), isEmpty);
+
+    var branch2 = splitter.split();
+    var closed = splitter.close();
+    await branch2.listen(null).cancel();
+    await closed;
+  });
+
+  test(
       "a splitter that's closed before any branches are added never listens "
       'to the source stream', () {
     splitter.close();
