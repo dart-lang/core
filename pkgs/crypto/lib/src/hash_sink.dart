@@ -55,6 +55,13 @@ abstract class HashSink extends ByteConversionSink {
   /// This should be updated each time [updateHash] is called.
   Uint32List get digest;
 
+  /// The list that [updateHash] keeps the running state of the hash in, or
+  /// `null` if this sink doesn't support [saveState] and [restoreState].
+  ///
+  /// This is not always [digest], which may be a copy or only a part of the
+  /// state.
+  List<int>? get state => null;
+
   /// The number of signature bytes emitted at the end of the message.
   ///
   /// An encrypted message is followed by a signature which depends
@@ -159,6 +166,44 @@ abstract class HashSink extends ByteConversionSink {
     _sink.close();
   }
 
+  /// Returns a copy of the current state of the hash computation.
+  ///
+  /// Requires [state] to be non-null.
+  HashSinkState saveState() => HashSinkState._(
+        state!.sublist(0),
+        _chunk.sublist(0, _chunkNextIndex),
+        _lengthInBytes,
+      );
+
+  /// Brings this sink back to a state that [saveState] returned for a sink of
+  /// the same hash function.
+  ///
+  /// This also reopens a sink that [finish] was called on.
+  void restoreState(HashSinkState saved) {
+    state!.setRange(0, saved._state.length, saved._state);
+    _chunk.setRange(0, saved._chunk.length, saved._chunk);
+    _chunkNextIndex = saved._chunk.length;
+    _lengthInBytes = saved._lengthInBytes;
+    _isClosed = false;
+  }
+
+  /// Finishes the hash computation and returns the bytes of the digest, which
+  /// are not added to the inner sink.
+  ///
+  /// After this, the sink is closed. It can be used again only after
+  /// [restoreState].
+  Uint8List finish() {
+    if (_isClosed) throw StateError('Hash.finish() called after close().');
+    _isClosed = true;
+
+    _finalizeAndProcessData();
+    assert(_chunkNextIndex == 0);
+    final byteDigest = _byteDigest();
+    // In host byte order the bytes are a view of the state, which changes when
+    // the sink is used again.
+    return _endian == Endian.host ? Uint8List.fromList(byteDigest) : byteDigest;
+  }
+
   Uint8List _byteDigest() {
     if (_endian == Endian.host) return digest.buffer.asUint8List();
 
@@ -221,4 +266,19 @@ abstract class HashSink extends ByteConversionSink {
     _processChunk();
     _chunkNextIndex = 0;
   }
+}
+
+/// The state of a [HashSink] in the middle of a hash computation.
+///
+/// See [HashSink.saveState] and [HashSink.restoreState].
+final class HashSinkState {
+  /// A copy of [HashSink.state].
+  final List<int> _state;
+
+  /// The input bytes that were not yet part of a full chunk.
+  final Uint8List _chunk;
+
+  final int _lengthInBytes;
+
+  HashSinkState._(this._state, this._chunk, this._lengthInBytes);
 }

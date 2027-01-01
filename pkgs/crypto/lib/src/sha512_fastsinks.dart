@@ -24,6 +24,9 @@ abstract class _Sha64BitSink extends HashSink {
   // of the square roots of the ninth through sixteenth prime numbers.
   final Uint64List _digest;
 
+  @override
+  List<int> get state => _digest;
+
   /// The sixteen words from the original chunk, extended to 64 words.
   ///
   /// This is an instance variable to avoid re-allocating, but its data isn't

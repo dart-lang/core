@@ -81,6 +81,9 @@ class _MD5Sink extends HashSink {
   @override
   final digest = Uint32List(4);
 
+  @override
+  List<int> get state => digest;
+
   _MD5Sink(Sink<Digest> sink) : super(sink, 16, endian: Endian.little) {
     digest[0] = 0x67452301;
     digest[1] = 0xefcdab89;
