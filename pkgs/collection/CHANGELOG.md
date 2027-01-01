@@ -4,6 +4,7 @@
 - Fix `ListSlice.setRange` and `sortRange` to respect slice-relative offsets.
 - Keep zipped iterators terminal after the shortest input ends, avoiding accidental
   extra reads and releasing references to child iterators.
+- Fix `UnionSet.lookup` for non-null keys after component sets containing `null`.
 - Adds `separated` and `separatedList` extension methods to `Iterable`.
 - Adds `separate` extension method to `List`
 - Add `IterableMapEntryExtension` for working on `Map` as a list of pairs, using
