@@ -92,6 +92,8 @@ class Option {
   /// All aliases for [name].
   final List<String> aliases;
 
+  String? Function(String value, String arg)? _validator;
+
   /// Whether the option is boolean-valued flag.
   bool get isFlag => type == OptionType.flag;
 
@@ -197,4 +199,29 @@ class OptionType {
   final String name;
 
   const OptionType._(this.name);
+}
+
+/// The typed value validator associated with [option], if any.
+///
+/// Catches errors from custom test doubles (`Fake` or `Mock`) implementing
+/// [Option] that do not define the private `_validator` field.
+String? Function(String value, String arg)? validatorOf(Option option) {
+  try {
+    return option._validator;
+  } on Object {
+    return null;
+  }
+}
+
+/// Validates [value] using the typed validator associated with [option],
+/// returning an error message if invalid or `null` if valid.
+String? validateOptionValue(Option option, String value, String arg) =>
+    option._validator?.call(value, arg);
+
+/// Associates an optional typed value [validator] with [option].
+void setValidatorOf(
+  Option option,
+  String? Function(String value, String arg)? validator,
+) {
+  option._validator = validator;
 }
