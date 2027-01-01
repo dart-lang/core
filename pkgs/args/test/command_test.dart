@@ -17,8 +17,15 @@ void main() {
   });
 
   group('.invocation has a sensible default', () {
-    test('without subcommands', () {
-      expect(foo.invocation, equals('test foo [arguments]'));
+    test('without positional arguments', () {
+      expect(foo.invocation, equals('test foo'));
+    });
+
+    test('with positional arguments', () {
+      var command = CustomNameCommand('create');
+      CommandRunner<void>('test', 'A test command runner.').addCommand(command);
+
+      expect(command.invocation, equals('test create [arguments]'));
     });
 
     test('with subcommands', () {
@@ -35,7 +42,7 @@ void main() {
       var async = AsyncCommand();
       foo.addSubcommand(async);
 
-      expect(async.invocation, equals('test foo async [arguments]'));
+      expect(async.invocation, equals('test foo async'));
     });
   });
 
@@ -44,7 +51,7 @@ void main() {
       expect(foo.usage, equals('''
 Set a value.
 
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.'''));
@@ -56,7 +63,7 @@ Run "test help" to see global options.'''));
       expect(foo.usage, equals('''
 Set a value.
 
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help         Print this usage information.
     --[no-]flag    Do something.
 
@@ -138,7 +145,7 @@ It has embedded newlines,
 0123456789012345678901234567890123456789
 01234567890123456789
 
-Usage: longtest long [arguments]
+Usage: longtest long
 -h, --help    Print this usage
               information.
 
@@ -168,7 +175,7 @@ Run "test help" to see global options.'''));
   test('usageException splits up the message and usage', () {
     expect(
         () => foo.usageException('message'), throwsUsageException('message', '''
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.'''));

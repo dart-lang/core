@@ -564,7 +564,7 @@ $_defaultUsage
         expect(() => runner.run(['foo', '--help']), prints('''
 Set a value.
 
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.
@@ -578,7 +578,7 @@ Run "test help" to see global options.
         expect(() => runner.run(['--help', 'foo']), prints('''
 Set a value.
 
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.
@@ -602,7 +602,7 @@ $_defaultUsage
         expect(() => runner.run(['help', 'foo']), prints('''
 Set a value.
 
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.
@@ -635,7 +635,7 @@ Run "test help" to see global options.
 
         expect(runner.run(['foo', '--asdf']),
             throwsUsageException('Could not find an option named "--asdf".', '''
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.'''));
@@ -767,7 +767,7 @@ Run "test help" to see global options.'''));
 
       expect(runner.run(['foo', 'bar']),
           throwsUsageException('Command "foo" does not take any arguments.', '''
-Usage: test foo [arguments]
+Usage: test foo
 -h, --help    Print this usage information.
 
 Run "test help" to see global options.'''));
