@@ -1,5 +1,7 @@
 ## 3.0.9-wip
 
+- Fix digest serialization and SHA-512 word ordering on big-endian hosts.
+
 ## 3.0.8
 
 - Fix the sink returned by `Hmac.startChunkedConversion` not emitting a digest
