@@ -72,6 +72,175 @@ void main([List<String>? args]) {
       expect((cs.iteratorAtEnd..moveBack()).current, '!');
     });
 
+    test('search finds a match that ends the searched range', () {
+      // An earlier occurrence that is not on a grapheme boundary is rejected
+      // and must not hide a match at the very end of the range.
+      var crlf = gc('xx\r\n\n'); // Graphemes: x, x, CR LF, LF.
+      expect(crlf.contains('\n'), true);
+      expect(crlf.containsAll(gc('\n')), true);
+      expect(crlf.findFirst(gc('\n'))!.stringBeforeLength, 4);
+      expect(crlf.findLast(gc('\n'))!.stringBeforeLength, 4);
+      expect(crlf.replaceAll(gc('\n'), gc('#')).string, 'xx\r\n#');
+      expect(crlf.split(gc('\n')).map((x) => x.string), ['xx\r\n', '']);
+
+      var prepend = gc('\u{0600}aa'); // Graphemes: Prepend + a, a.
+      expect(prepend.contains('a'), true);
+      expect(prepend.findFirst(gc('a'))!.stringBeforeLength, 2);
+      expect(prepend.findLast(gc('a'))!.stringBeforeLength, 2);
+    });
+
+    test('search does not accept a match inside a grapheme cluster', () {
+      // An earlier occurrence that is rejected must not move the lower
+      // boundary check context, so a later occurrence is still checked.
+      expect('xxe\u{0301}\u{0301}'.characters.contains('\u{0301}'), false);
+      expect(
+        'e\u{0301}\u{0301}y'.characters.findFirst('\u{0301}'.characters),
+        isNull,
+      );
+      // Two regional indicators form one cluster, so one alone is no match.
+      var ri = '\u{1F1E6}';
+      expect('$ri$ri'.characters.contains(ri), false);
+      expect('a$ri$ri'.characters.findFirst(ri.characters), isNull);
+      expect('$ri$ri$ri$ri'.characters.findFirst(ri.characters), isNull);
+      // An odd run leaves a lone indicator that does match, last.
+      expect('$ri$ri$ri'.characters.findFirst(ri.characters)!.stringBefore,
+          '$ri$ri');
+    });
+
+    test('search agrees with a search of the grapheme list', () {
+      const pieces = ['x', 'a', '\r', '\n', '\u{0600}', '\u{0301}'];
+      const patterns = [
+        'x',
+        'a',
+        '\n',
+        '\r\n',
+        '\n\n',
+        'xa',
+        'a\n',
+        '\u{0301}'
+      ];
+
+      bool matchesAt(List<String> list, int index, List<String> pattern) {
+        if (index + pattern.length > list.length) return false;
+        for (var j = 0; j < pattern.length; j++) {
+          if (list[index + j] != pattern[j]) return false;
+        }
+        return true;
+      }
+
+      void check(String string, int start, int end, List<String> list) {
+        for (var pattern in patterns) {
+          var patternList = gc(pattern).toList();
+
+          // Offsets from the start of the range, in code units, of every
+          // match, overlapping ones included.
+          var offsets = <int>[];
+          var offset = 0;
+          for (var i = 0; i < list.length; i++) {
+            if (matchesAt(list, i, patternList)) offsets.add(offset);
+            offset += list[i].length;
+          }
+
+          // Left to right replacement and split, without overlap.
+          var replaced = StringBuffer();
+          var parts = <String>[];
+          var part = StringBuffer();
+          for (var i = 0; i < list.length;) {
+            if (matchesAt(list, i, patternList)) {
+              replaced.write('#');
+              parts.add(part.toString());
+              part.clear();
+              i += patternList.length;
+            } else {
+              replaced.write(list[i]);
+              part.write(list[i]);
+              i++;
+            }
+          }
+          parts.add(part.toString());
+
+          var reason = '${string.codeUnits} [$start, $end) '
+              '${pattern.codeUnits}';
+          var range = CharacterRange.at(string, start, end);
+          expect(range.collapseToFirst(gc(pattern)), offsets.isNotEmpty,
+              reason: reason);
+          if (offsets.isNotEmpty) {
+            expect(range.stringBeforeLength, start + offsets.first,
+                reason: reason);
+          }
+
+          range = CharacterRange.at(string, start, end);
+          expect(range.collapseToLast(gc(pattern)), offsets.isNotEmpty,
+              reason: reason);
+          if (offsets.isNotEmpty) {
+            expect(range.stringBeforeLength, start + offsets.last,
+                reason: reason);
+          }
+
+          range = CharacterRange.at(string, start, end);
+          var result = range.replaceAll(gc(pattern), gc('#'));
+          if (offsets.isEmpty) {
+            expect(result, isNull, reason: reason);
+          } else {
+            expect(
+              result!.source.string,
+              string.substring(0, start) +
+                  replaced.toString() +
+                  string.substring(end),
+              reason: reason,
+            );
+          }
+
+          range = CharacterRange.at(string, start, end);
+          if (list.isNotEmpty) {
+            expect(
+              range.split(gc(pattern)).map((r) => r.current).toList(),
+              parts,
+              reason: reason,
+            );
+          }
+        }
+      }
+
+      void walk(String string) {
+        var list = gc(string).toList();
+        var starts = [0];
+        for (var g in list) {
+          starts.add(starts.last + g.length);
+        }
+        for (var a = 0; a < starts.length; a++) {
+          for (var b = a; b < starts.length; b++) {
+            check(string, starts[a], starts[b], list.sublist(a, b));
+          }
+        }
+        // The same searches on the whole string through `Characters`.
+        var cs = gc(string);
+        for (var pattern in patterns) {
+          var patternList = gc(pattern).toList();
+          var found = [
+            for (var i = 0; i < list.length; i++)
+              if (matchesAt(list, i, patternList)) i,
+          ];
+          expect(cs.findFirst(gc(pattern)) != null, found.isNotEmpty);
+          expect(cs.findLast(gc(pattern)) != null, found.isNotEmpty);
+          expect(cs.containsAll(gc(pattern)), found.isNotEmpty);
+          if (patternList.length == 1) {
+            expect(cs.contains(pattern), found.isNotEmpty);
+          }
+        }
+      }
+
+      void generate(String prefix, int depth) {
+        if (prefix.isNotEmpty) walk(prefix);
+        if (depth == 0) return;
+        for (var piece in pieces) {
+          generate('$prefix$piece', depth - 1);
+        }
+      }
+
+      generate('', 5);
+    });
+
     testParts(gc('a'), gc('b'), gc('c'), gc('d'), gc('e'));
 
     // Composite pictogram example, from https://en.wikipedia.org/wiki/Zero-width_joiner.
