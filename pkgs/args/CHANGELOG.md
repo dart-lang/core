@@ -1,5 +1,7 @@
 ## 2.8.0-wip
 
+* Show `=<value,...>` in usage for multi-options that split on commas and have
+  no explicit `valueHelp`.
 * Allow designating a top-level command or a subcommand as a default one by
   passing `isDefault: true` to `addCommand` or `addSubcommand`.
   Default command will be selected by argument parser if no sibling command

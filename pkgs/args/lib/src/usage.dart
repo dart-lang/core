@@ -126,7 +126,11 @@ class _Usage {
       result = '--${option.name}';
     }
 
-    if (option.valueHelp != null) result += '=<${option.valueHelp}>';
+    if (option.valueHelp != null) {
+      result += '=<${option.valueHelp}>';
+    } else if (option.isMultiple && option.splitCommas) {
+      result += '=<value,...>';
+    }
 
     return result;
   }
