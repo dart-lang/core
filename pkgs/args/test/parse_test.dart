@@ -397,6 +397,17 @@ void main() {
         expect(args['apple'], equals('b?!c'));
       });
 
+      test('allow newlines in the value', () {
+        var parser = ArgParser();
+        parser.addOption('file', abbr: 'f');
+
+        for (var value in ['a\nb', 'a\rb', 'a\r\nb', '\na', 'a\n']) {
+          var args = parser.parse(['-f$value']);
+          expect(args['file'], equals(value));
+          expect(args.rest, isEmpty);
+        }
+      });
+
       test('throw if unknown', () {
         var parser = ArgParser();
         throwsFormat(parser, ['-f']);
@@ -494,6 +505,17 @@ void main() {
         expect(args['mode'], equals('release'));
       });
 
+      test('allow newlines in the value', () {
+        var parser = ArgParser();
+        parser.addOption('mode');
+
+        for (var value in ['a\nb', 'a\rb', 'a\r\nb', '\na', 'a\n']) {
+          var args = parser.parse(['--mode=$value']);
+          expect(args['mode'], equals(value));
+          expect(args.rest, isEmpty);
+        }
+      });
+
       test('can have a dot in the name', () {
         var parser = ArgParser();
         parser.addOption('p.name');
@@ -571,6 +593,14 @@ void main() {
           args = parser.parse(['--define=1', '--define=2']);
           expect(args['define'], equals(['1', '2']));
         });
+
+        test('with newlines in the values', () {
+          var parser = ArgParser();
+          parser.addMultiOption('define', abbr: 'D');
+          var args = parser.parse(['--define=1\n2,3', '-D4\r5']);
+          expect(args['define'], equals(['1\n2', '3', '4\r5']));
+          expect(args.rest, isEmpty);
+        });
       });
 
       group('returns the default value if not explicitly set', () {
@@ -611,6 +641,13 @@ void main() {
           parser.addOption('username', mandatory: true);
           throwsArgParserException(parser, ['--test', 'test'],
               'Option username is mandatory.', [], 'username');
+        });
+
+        test('allow newlines in the value', () {
+          var parser = ArgParser();
+          parser.addOption('message', abbr: 'm', mandatory: true);
+          expect(parser.parse(['--message=a\nb'])['message'], equals('a\nb'));
+          expect(parser.parse(['-ma\nb'])['message'], equals('a\nb'));
         });
 
         test('does not interfere with help flag', () {
@@ -744,6 +781,32 @@ void main() {
         expect(results.rest, equals(['not', 'option']));
       });
 
+      test('includes text with newlines that has no valid option name', () {
+        var parser = ArgParser();
+        parser.addOption('message', abbr: 'm');
+
+        var text = [
+          '--message\nfoo',
+          '--mess\nage=foo',
+          '---\ntitle',
+          '---\ntitle=foo',
+          '- item\n- two',
+          '-\nm',
+        ];
+        var results = parser.parse(text);
+        expect(results['message'], isNull);
+        expect(results.rest, equals(text));
+      });
+
+      test('includes options with newlines after "--"', () {
+        var parser = ArgParser();
+        parser.addOption('message', abbr: 'm');
+
+        var results = parser.parse(['--', '--message=a\nb', '-ma\nb']);
+        expect(results['message'], isNull);
+        expect(results.rest, equals(['--message=a\nb', '-ma\nb']));
+      });
+
       test('consumes "--" and stops', () {
         var parser = ArgParser();
         parser.addFlag('woof', defaultsTo: false);
@@ -776,6 +839,10 @@ void main() {
             parser, ['-v'], 'Could not find an option or flag "-v".', [], '-v');
         throwsArgParserException(parser, ['--p.name'],
             'Could not find an option named "--p.name".', [], '--p.name');
+        throwsArgParserException(parser, ['--verbose=a\nb'],
+            'Could not find an option named "--verbose".', [], '--verbose');
+        throwsArgParserException(parser, ['-va\nb'],
+            'Could not find an option with short name "-v".', [], '-v');
       });
 
       test('throws exception for flag with value', () {
@@ -785,6 +852,10 @@ void main() {
             'Flag option "--flag" should not be given a value.', [], '--flag');
         throwsArgParserException(parser, ['-f=1'],
             'Option "-f" is a flag and cannot handle value "=1".', [], '-f');
+        throwsArgParserException(parser, ['--flag=a\nb'],
+            'Flag option "--flag" should not be given a value.', [], '--flag');
+        throwsArgParserException(parser, ['-f\n'],
+            'Option "-f" is a flag and cannot handle value "\n".', [], '-f');
       });
 
       test('throws exception after parsing multiple options', () {

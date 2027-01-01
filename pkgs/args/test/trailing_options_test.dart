@@ -81,6 +81,19 @@ void main() {
     });
   });
 
+  test('parses options after a value with newlines when not allowed', () {
+    var parser = ArgParser(allowTrailingOptions: false);
+    parser.addOption('message', abbr: 'm');
+    parser.addFlag('verbose', abbr: 'v');
+
+    for (var option in ['--message=a\nb', '-ma\nb']) {
+      var results = parser.parse([option, '-v', 'file']);
+      expect(results['message'], equals('a\nb'));
+      expect(results['verbose'], isTrue);
+      expect(results.rest, equals(['file']));
+    }
+  });
+
   test("uses the innermost command's trailing options behavior", () {
     var parser = ArgParser(allowTrailingOptions: true);
     parser.addFlag('flag', abbr: 'f');
