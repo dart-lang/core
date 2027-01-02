@@ -982,6 +982,9 @@ final class Context {
       // multiple trailing slashes.
       if (style.isSeparator(codeUnit)) {
         wasSeparator = true;
+        // A leading relative `..` is allowed, but `/..` is not: the root
+        // separator ends the beginning of the path.
+        if (i == 0) beginning = false;
         continue;
       }
 

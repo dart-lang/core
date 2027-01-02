@@ -76,5 +76,11 @@ void main() {
       expect(set, contains(absolute('foo')));
       expect(set.first, 'foo');
     });
+
+    test('finds an absolute path that walks above the root', () {
+      final context = Context(style: Style.posix, current: '/root/path');
+      final set = PathSet.of(['/'], context: context);
+      expect(set.contains('/..'), isTrue);
+    });
   });
 }

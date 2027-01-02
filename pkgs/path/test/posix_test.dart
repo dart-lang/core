@@ -602,6 +602,8 @@ void main() {
       expectEquals(context, 'foo/bar', '../path/foo/bar');
       expectEquals(context, '/', '/');
       expectEquals(context, '/', '../..');
+      expectEquals(context, '/..', '/');
+      expectEquals(context, '/../foo', '/foo');
       expectEquals(context, 'baz', '/root/path/baz');
     });
 
